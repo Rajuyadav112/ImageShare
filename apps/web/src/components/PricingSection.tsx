@@ -64,7 +64,7 @@ const PLANS = [
     features: [
       "100 GB High-Speed Cloud Storage",
       "Up to 100 MB per image upload",
-      "Unlimited HD AI BG Removal + AI Copilot",
+      "Unlimited HD AI Background Removal & Priority Queue",
       "Developer API Access (Early Access)",
       "Bulk E-commerce Workflow & Exports",
       "Custom Domain Support Ready",

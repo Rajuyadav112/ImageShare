@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: "What is included in Free (₹0), Pro (₹499/mo), and Business (₹999/mo)?",
-    a: "Free (₹0) includes 100 MB storage and 5 daily AI background removals. Pro (₹499/mo) unlocks 10 GB storage, 50 MB uploads, and unlimited HD AI background removals. Business (₹999/mo) scales up to 100 GB storage, 100 MB files, AI Copilot, Developer API early access, and dedicated support.",
+    a: "Free (₹0) includes 100 MB storage and 5 daily AI background removals. Pro (₹499/mo) unlocks 10 GB storage, 50 MB uploads, and unlimited HD AI background removals. Business (₹999/mo) scales up to 100 GB storage, 100 MB files, Developer API early access, and dedicated support.",
   },
   {
     q: "Can I delete my images or cancel a plan anytime?",
