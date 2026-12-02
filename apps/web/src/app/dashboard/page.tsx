@@ -335,16 +335,16 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="flex flex-col h-screen w-full overflow-hidden bg-slate-50 text-slate-900">
+    <main className="flex flex-col min-h-screen sm:h-screen w-full overflow-x-hidden sm:overflow-hidden bg-slate-50 text-slate-900">
       {connectionError && (
-        <div className="bg-red-50 border-b border-red-200 px-4 py-3 text-red-800 text-sm font-medium flex items-center justify-between shrink-0 z-30">
+        <div className="bg-red-50 border-b border-red-200 px-4 py-3 text-red-800 text-xs sm:text-sm font-medium flex items-center justify-between gap-2 shrink-0 z-30">
           <div className="flex items-center gap-2">
-            <span className="text-lg">⚠️</span>
+            <span className="text-base sm:text-lg">⚠️</span>
             <span>{connectionError}</span>
           </div>
           <button
             onClick={() => window.location.reload()}
-            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-800 rounded text-xs transition-colors cursor-pointer"
+            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-800 rounded text-xs transition-colors cursor-pointer shrink-0"
           >
             Retry
           </button>
@@ -352,142 +352,160 @@ export default function DashboardPage() {
       )}
 
       {/* TOP NAVBAR */}
-      <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 sm:px-8 z-20 shrink-0">
-        <a href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-            I
-          </div>
-          <span className="text-lg font-bold tracking-tight text-slate-900 hidden sm:block">
-            ImageShare
-          </span>
-        </a>
+      <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
+        <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8 gap-2">
+          <a href="/" className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
+              I
+            </div>
+            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+              ImageShare
+            </span>
+          </a>
 
-        <nav className="flex items-center gap-0.5 sm:gap-1 text-xs sm:text-sm font-medium">
-          <a href="/dashboard" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md bg-blue-50 text-blue-700">
-            <span className="hidden sm:inline">Dashboard</span>
-            <span className="inline sm:hidden">Home</span>
-          </a>
-          <a
-            href="/analytics"
-            className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
-          >
-            <span className="hidden sm:inline">Usage Analytics</span>
-            <span className="inline sm:hidden">Analytics</span>
-          </a>
-          <a
-            href="/pricing"
-            className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-1"
-          >
-            <span>Pricing</span>
-            {userTier === "FREE" && (
-              <span className="hidden md:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                Upgrade
-              </span>
+          {/* Desktop Navigation Tabs */}
+          <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
+            <a href="/dashboard" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
+              Dashboard
+            </a>
+            <a
+              href="/analytics"
+              className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
+            >
+              Usage Analytics
+            </a>
+            <a
+              href="/pricing"
+              className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-1.5"
+            >
+              <span>Pricing</span>
+              {userTier === "FREE" && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                  Upgrade
+                </span>
+              )}
+            </a>
+            {isSuperadmin && (
+              <a
+                href="/admin"
+                className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Control Panel
+              </a>
             )}
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              onClick={() => setIsChatOpen((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg border text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                isChatOpen
+                  ? "bg-blue-50 border-blue-200 text-blue-700 font-semibold"
+                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              <span>Media AI</span>
+            </button>
+
+            <div className="h-6 w-[1px] bg-slate-200 hidden sm:block" />
+
+            <div className="relative">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDropdownOpen((prev) => !prev);
+                }}
+                className="flex items-center gap-1.5 sm:gap-2 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
+                  {getInitials(userName)}
+                </div>
+                <span className="text-sm font-semibold text-slate-800 hidden lg:inline max-w-[120px] truncate">
+                  {userName}
+                </span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={`text-slate-500 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {isDropdownOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-2 z-40"
+                >
+                  <div className="px-4 py-2 border-b border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium text-slate-400">Signed in as</p>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                        {userTier}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-800 truncate mt-0.5">{userName}</p>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">{userEmail}</p>
+                  </div>
+                  <div className="py-1">
+                    <a
+                      href="/pricing"
+                      className="w-full text-left px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 font-medium transition-colors flex items-center gap-2"
+                    >
+                      ⚡ Plans &amp; Upgrade
+                    </a>
+                    <a
+                      href="/"
+                      className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium transition-colors flex items-center gap-2"
+                    >
+                      🏠 View Landing Page
+                    </a>
+                    <button
+                      onClick={handleLogout}
+                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 font-medium transition-colors cursor-pointer flex items-center gap-2 border-t border-slate-100 mt-1"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                      </svg>
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Clean Mobile Sub-Nav Bar */}
+        <nav className="md:hidden flex items-center justify-around border-t border-slate-100 bg-slate-50/80 px-2 py-1.5 text-xs font-semibold">
+          <a href="/dashboard" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">
+            Dashboard
+          </a>
+          <a href="/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+            Analytics
+          </a>
+          <a href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+            Pricing
           </a>
           {isSuperadmin && (
-            <a
-              href="/admin"
-              className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              <span className="hidden sm:inline">Control Panel</span>
-              <span className="inline sm:hidden">Admin</span>
+            <a href="/admin" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+              Admin
             </a>
           )}
         </nav>
-
-        <div className="flex items-center gap-2 sm:gap-4">
-          <button
-            onClick={() => setIsChatOpen((prev) => !prev)}
-            className={`flex items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2 rounded-lg border text-xs sm:text-sm font-medium transition-all cursor-pointer ${
-              isChatOpen
-                ? "bg-blue-50 border-blue-200 text-blue-700 font-semibold"
-                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <span className="hidden sm:inline">✨ Media AI</span>
-          </button>
-
-          <div className="h-6 w-[1px] bg-slate-200 hidden sm:block" />
-
-          <div className="relative">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsDropdownOpen((prev) => !prev);
-              }}
-              className="flex items-center gap-1.5 sm:gap-2 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
-                {getInitials(userName)}
-              </div>
-              <span className="text-sm font-semibold text-slate-800 hidden md:inline max-w-[120px] truncate">
-                {userName}
-              </span>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className={`text-slate-500 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-
-            {isDropdownOpen && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-2 z-40"
-              >
-                <div className="px-4 py-2 border-b border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-slate-400">Signed in as</p>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
-                      {userTier}
-                    </span>
-                  </div>
-                  <p className="text-sm font-semibold text-slate-800 truncate mt-0.5">{userName}</p>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">{userEmail}</p>
-                </div>
-                <div className="py-1">
-                  <a
-                    href="/pricing"
-                    className="w-full text-left px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 font-medium transition-colors flex items-center gap-2"
-                  >
-                    ⚡ Plans &amp; Upgrade
-                  </a>
-                  <a
-                    href="/"
-                    className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium transition-colors flex items-center gap-2"
-                  >
-                    🏠 View Landing Page
-                  </a>
-                  <button
-                    onClick={handleLogout}
-                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 font-medium transition-colors cursor-pointer flex items-center gap-2 border-t border-slate-100 mt-1"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                      <polyline points="16 17 21 12 16 7" />
-                      <line x1="21" y1="12" x2="9" y2="12" />
-                    </svg>
-                    Logout
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
       </header>
 
       {/* WORKSPACE AREA */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex sm:overflow-hidden relative">
         <section className="flex-1 p-4 sm:p-8 overflow-y-auto">
           <div className="max-w-5xl w-full mx-auto flex flex-col gap-6 sm:gap-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -746,10 +764,12 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* SIDE-DOCKED COPILOT CHAT */}
+        {/* SIDE-DOCKED COPILOT CHAT (Full-screen drawer on mobile) */}
         <aside
-          className={`border-l border-slate-200 bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
-            isChatOpen ? "w-full sm:w-[380px]" : "w-0 overflow-hidden border-l-0"
+          className={`border-l border-slate-200 bg-white flex flex-col shrink-0 transition-all duration-300 ease-in-out ${
+            isChatOpen
+              ? "fixed inset-0 z-40 w-full h-full sm:static sm:inset-auto sm:z-auto sm:w-[380px] sm:h-full"
+              : "hidden sm:flex sm:w-0 sm:overflow-hidden sm:border-l-0"
           }`}
         >
           <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">

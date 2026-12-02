@@ -103,29 +103,29 @@ export default function PricingSection({
       id="pricing"
       className={
         compactHeader
-          ? "py-12 px-6 sm:px-10 lg:px-12"
-          : "py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-slate-50/80 border-y border-slate-200/80"
+          ? "py-8 sm:py-12 px-4 sm:px-8 lg:px-12"
+          : "py-16 sm:py-24 lg:py-32 px-4 sm:px-8 lg:px-12 bg-slate-50/80 border-y border-slate-200/80"
       }
     >
       <div className="max-w-7xl mx-auto flex flex-col items-center">
-        <div className="text-center max-w-2xl mb-14">
-          <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border border-slate-200 text-blue-600 text-xs font-semibold tracking-wide shadow-2xs mb-4">
+        <div className="text-center max-w-2xl mb-10 sm:mb-14">
+          <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border border-slate-200 text-blue-600 text-xs font-semibold tracking-wide shadow-2xs mb-3 sm:mb-4">
             PRICING
           </span>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
             Simple, transparent pricing for every stage
           </h2>
-          <p className="text-slate-600 text-base mt-4 leading-relaxed">
+          <p className="text-slate-600 text-sm sm:text-base mt-3 sm:mt-4 leading-relaxed">
             Start free with zero credit card required. Upgrade whenever you need more cloud
             storage, larger uploads, or unlimited HD background removal.
           </p>
 
           {/* Monthly / Yearly Toggle */}
-          <div className="inline-flex items-center gap-1 p-1.5 mt-8 bg-white border border-slate-200 rounded-xl shadow-xs">
+          <div className="inline-flex items-center gap-1 p-1.5 mt-6 sm:mt-8 bg-white border border-slate-200 rounded-xl shadow-xs">
             <button
               type="button"
               onClick={() => setBilling("monthly")}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+              className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 billing === "monthly"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -136,7 +136,7 @@ export default function PricingSection({
             <button
               type="button"
               onClick={() => setBilling("yearly")}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+              className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 ${
                 billing === "yearly"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -144,7 +144,7 @@ export default function PricingSection({
             >
               <span>Yearly</span>
               <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                className={`text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full font-semibold ${
                   billing === "yearly"
                     ? "bg-emerald-500/20 text-emerald-300"
                     : "bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -157,7 +157,7 @@ export default function PricingSection({
         </div>
 
         {/* 3 Perfectly Aligned Plan Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 w-full items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 w-full items-stretch">
           {PLANS.map((plan) => {
             const displayPrice =
               billing === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
@@ -166,14 +166,14 @@ export default function PricingSection({
             return (
               <div
                 key={plan.id}
-                className={`relative rounded-2xl p-8 sm:p-9 flex flex-col justify-between transition-all duration-200 ${
+                className={`relative rounded-2xl p-6 sm:p-8 lg:p-9 flex flex-col justify-between transition-all duration-200 ${
                   plan.highlighted
                     ? "bg-slate-900 text-white ring-2 ring-blue-500 shadow-xl shadow-slate-900/15"
                     : "bg-white text-slate-900 border border-slate-200/90 shadow-xs hover:shadow-md hover:border-slate-300"
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
                     <h3 className="text-xl font-bold tracking-tight">{plan.name}</h3>
                     {isCurrent ? (
                       <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
@@ -193,7 +193,7 @@ export default function PricingSection({
                   </div>
 
                   <p
-                    className={`text-sm leading-relaxed min-h-[42px] ${
+                    className={`text-sm leading-relaxed lg:min-h-[42px] ${
                       plan.highlighted ? "text-slate-300" : "text-slate-500"
                     }`}
                   >
@@ -201,7 +201,7 @@ export default function PricingSection({
                   </p>
 
                   <div
-                    className={`mt-7 pb-7 border-b flex items-baseline gap-1.5 ${
+                    className={`mt-6 pb-6 border-b flex items-baseline gap-1.5 ${
                       plan.highlighted ? "border-slate-800" : "border-slate-100"
                     }`}
                   >
@@ -217,19 +217,17 @@ export default function PricingSection({
                     </span>
                   </div>
 
-                  <div className="min-h-[24px] mt-3">
-                    {billing === "yearly" && displayPrice > 0 && (
-                      <p
-                        className={`text-xs font-medium ${
-                          plan.highlighted ? "text-blue-300" : "text-emerald-600"
-                        }`}
-                      >
-                        Billed ₹{displayPrice * 12} yearly (20% off)
-                      </p>
-                    )}
-                  </div>
+                  {billing === "yearly" && displayPrice > 0 && (
+                    <p
+                      className={`text-xs font-medium mt-3 ${
+                        plan.highlighted ? "text-blue-300" : "text-emerald-600"
+                      }`}
+                    >
+                      Billed ₹{displayPrice * 12} yearly (20% off)
+                    </p>
+                  )}
 
-                  <ul className="mt-5 flex flex-col gap-3.5 text-sm">
+                  <ul className="mt-5 flex flex-col gap-3 text-sm">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-3">
                         <span
@@ -266,7 +264,7 @@ export default function PricingSection({
                   type="button"
                   onClick={() => handlePlanAction(plan)}
                   disabled={isCurrent}
-                  className={`mt-9 w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer disabled:cursor-default ${
+                  className={`mt-7 sm:mt-9 w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer disabled:cursor-default ${
                     isCurrent
                       ? plan.highlighted
                         ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
@@ -295,7 +293,7 @@ export default function PricingSection({
           onClick={() => setSelectedPlan(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-7 flex flex-col gap-5"
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 sm:p-7 flex flex-col gap-5 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -342,7 +340,7 @@ export default function PricingSection({
               </div>
             ) : (
               <>
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-xs text-slate-600 leading-relaxed flex flex-col gap-2.5">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-xs text-slate-600 leading-relaxed flex flex-col gap-2.5">
                   <p className="font-semibold text-slate-800">What you unlock immediately:</p>
                   <ul className="list-disc pl-4 space-y-1.5">
                     {selectedPlan.features.slice(0, 4).map((f) => (
