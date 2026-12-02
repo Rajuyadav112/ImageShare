@@ -5,6 +5,7 @@ class PresignRequest(BaseModel):
     filename: str
     mime_type: str
     size: int
+    is_bg_removed: bool = False
 
 class PresignResponse(BaseModel):
     image_id: str

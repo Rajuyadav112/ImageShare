@@ -84,7 +84,7 @@ class EmailService:
                     Thank you for signing up for ImageShare! We are thrilled to have you join our platform.
                     Now you can easily upload images, view analytics, and optimize your assets using our side-docked AI Copilot.
                 </div>
-                <a href="http://localhost:3000" class="cta-button">Go to Dashboard</a>
+                <a href="{settings.FRONTEND_URL}/dashboard" class="cta-button">Go to Dashboard</a>
                 <div class="body-text">
                     If you have any questions or feedback, feel free to explore our user dashboard.
                 </div>
@@ -114,7 +114,7 @@ class EmailService:
             print("-" * 60)
             print(f"Hi {name},\n")
             print("Welcome to ImageShare! You have successfully signed up.")
-            print("Dashboard: http://localhost:3000")
+            print(f"Dashboard: {settings.FRONTEND_URL}")
             print("=" * 60 + "\n")
             return
 

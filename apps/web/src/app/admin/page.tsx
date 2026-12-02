@@ -147,20 +147,23 @@ export default function AdminDashboard() {
       <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 sm:px-8 z-20 shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-            A
+            I
           </div>
           <span className="text-lg font-bold tracking-tight text-slate-900 cursor-pointer hidden sm:block" onClick={() => window.location.href='/'}>ImageShare</span>
         </div>
 
         {/* Navigation Tabs */}
         <nav className="flex items-center gap-0.5 sm:gap-1 text-xs sm:text-sm font-medium">
-          <a href="/" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
-            <span className="hidden sm:inline">Get Started</span>
-            <span className="inline sm:hidden">Start</span>
+          <a href="/dashboard" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            <span className="hidden sm:inline">Dashboard</span>
+            <span className="inline sm:hidden">Home</span>
           </a>
           <a href="/analytics" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
             <span className="hidden sm:inline">Usage Analytics</span>
             <span className="inline sm:hidden">Analytics</span>
+          </a>
+          <a href="/pricing" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            <span>Pricing</span>
           </a>
           <a href="/admin" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md bg-blue-50 text-blue-700">
             <span className="hidden sm:inline">Control Panel</span>
@@ -304,8 +307,9 @@ export default function AdminDashboard() {
                               onChange={(e) => handleTierChange(user.id, e.target.value)}
                               className="bg-white border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-blue-500"
                             >
-                              <option value="FREE">FREE TIER</option>
-                              <option value="PRO">PRO TIER</option>
+                              <option value="FREE">FREE TIER (₹0)</option>
+                              <option value="PRO">PRO TIER (₹499)</option>
+                              <option value="BUSINESS">BUSINESS TIER (₹999)</option>
                             </select>
                           )}
                         </td>

@@ -4,14 +4,11 @@ import sys
 # Ensure backend path is in sys.path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from sqlmodel import Session, create_engine, select, SQLModel
+from sqlmodel import Session, select, SQLModel
 from app.models.user import User
 from app.models.image import Image
 from app.core.security import get_password_hash
-from app.core.config import settings
-
-# Load the SQLite database engine
-engine = create_engine(settings.DATABASE_URL)
+from app.db.database import engine
 
 def reset_admin():
     email = "rajuyadav84211@gmail.com"

@@ -64,11 +64,11 @@ def update_user_tier(
     current_admin = Depends(get_current_superadmin)
 ):
     """
-    Modify a user's subscription tier (FREE vs PRO)
+    Modify a user's subscription tier (FREE, PRO, BUSINESS)
     """
     tier_upper = payload.tier.upper()
-    if tier_upper not in ["FREE", "PRO"]:
-        raise HTTPException(status_code=400, detail="Invalid tier. Allowed values: FREE, PRO")
+    if tier_upper not in ["FREE", "PRO", "BUSINESS"]:
+        raise HTTPException(status_code=400, detail="Invalid tier. Allowed values: FREE, PRO, BUSINESS")
         
     user = session.get(User, user_id)
     if not user:

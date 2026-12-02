@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: imageshare-api
+    runtime: python
+    rootDir: apps/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: production
+      - key: FRONTEND_URL
+        value: https://getimageshare.com
+      - key: BACKEND_CORS_ORIGINS
+        value: https://getimageshare.com,https://www.getimageshare.com,http://localhost:3000

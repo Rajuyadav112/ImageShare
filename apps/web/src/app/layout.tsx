@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ImageShare - Clean Image Sharing & AI Generation",
-  description: "Delivering optimized images with lightning-fast speeds and seamless AI-powered enhancement.",
+  title: "ImageShare — Fast Cloud Image Hosting & 1-Click AI Background Removal",
+  description:
+    "Upload images, remove backgrounds with 1-click AI, and share permanent direct CDN links, Markdown, and HTML embeds. Start free on getimageshare.com.",
 };
 
 export default function RootLayout({

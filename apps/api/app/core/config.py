@@ -1,24 +1,32 @@
-from pydantic import BaseSettings
-from typing import List, Optional
+from pydantic import BaseSettings, validator
+from typing import List, Optional, Union
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "ImageShare API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
+    ENVIRONMENT: str = "development" # "development" or "production"
+    FRONTEND_URL: str = "http://localhost:3000"
     
-    BACKEND_CORS_ORIGINS: List[str] = [
+    BACKEND_CORS_ORIGINS: Union[List[str], str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "http://localhost:8000",
-        "http://127.0.0.1:8000"
+        "http://127.0.0.1:8000",
     ]
+
+    @validator("BACKEND_CORS_ORIGINS", pre=True)
+    def assemble_cors_origins(cls, v):
+        if isinstance(v, str) and not v.startswith("["):
+            return [i.strip() for i in v.split(",") if i.strip()]
+        return v
     
     # Security
     SECRET_KEY: str = "DEVELOPMENT_SECRET_KEY_CHANGE_IN_PRODUCTION"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7 # 7 days
     
-    # Database (SQLite for local testing on Python 3.14)
+    # Database (SQLite locally, PostgreSQL/Supabase in production)
     DATABASE_URL: str = "sqlite:///./imageshare.db"
 
     # Cloudflare R2 Storage
@@ -27,10 +35,20 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: str = "your_r2_secret_key"
     R2_BUCKET_NAME: str = "imageshare-production"
     R2_PUBLIC_URL_PREFIX: str = "https://i.imageshare.com"
+
+    # Optional Supabase Storage Fallback (if using Supabase Storage instead of R2)
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    SUPABASE_STORAGE_BUCKET: str = "images"
     
-    # Upload Limits
+    # Upload & Storage Limits
     MAX_UPLOAD_SIZE_ANONYMOUS: int = 10 * 1024 * 1024 # 10MB
-    MAX_UPLOAD_SIZE_FREE: int = 50 * 1024 * 1024 # 50MB
+    MAX_UPLOAD_SIZE_FREE: int = 10 * 1024 * 1024 # 10MB per image (Free)
+    MAX_UPLOAD_SIZE_PRO: int = 50 * 1024 * 1024 # 50MB per image (Pro - Rs 499)
+    MAX_UPLOAD_SIZE_BUSINESS: int = 100 * 1024 * 1024 # 100MB per image (Business - Rs 999)
+    FREE_STORAGE_LIMIT_BYTES: int = 100 * 1024 * 1024 # 100MB total
+    PRO_STORAGE_LIMIT_BYTES: int = 10 * 1024 * 1024 * 1024 # 10GB total
+    BUSINESS_STORAGE_LIMIT_BYTES: int = 100 * 1024 * 1024 * 1024 # 100GB total
     
     # OpenAI Settings
     OPENAI_API_KEY: str = "sk-placeholder"
@@ -45,6 +63,6 @@ class Settings(BaseSettings):
     
     class Config:
         env_file = ".env"
-        env_file_encoding = 'utf-8'
+        env_file_encoding = "utf-8"
 
 settings = Settings()

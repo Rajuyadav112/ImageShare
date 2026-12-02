@@ -1,16 +1,24 @@
-let API_BASE_URL = "http://localhost:8000/api/v1";
-if (typeof window !== "undefined") {
-  API_BASE_URL = `http://${window.location.hostname}:8000/api/v1`;
+function resolveApiBaseUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    const normalized = envUrl.replace(/\/+$/, "");
+    return normalized.endsWith("/api/v1") ? normalized : `${normalized}/api/v1`;
+  }
+  if (typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000/api/v1`;
+  }
+  return "http://localhost:8000/api/v1";
 }
 
-// Helper to fetch authorization headers dynamically from localStorage
+const API_BASE_URL = resolveApiBaseUrl();
+
 const getAuthHeaders = (contentType: string | null = "application/json") => {
   const headers: Record<string, string> = {};
-  
+
   if (contentType) {
     headers["Content-Type"] = contentType;
   }
-  
+
   if (typeof window !== "undefined") {
     const token = localStorage.getItem("token");
     if (token) {
@@ -20,19 +28,20 @@ const getAuthHeaders = (contentType: string | null = "application/json") => {
   return headers;
 };
 
-// Helper to standardise and throw rich API errors
 const handleApiError = async (res: Response, fallbackMessage: string) => {
   let message = fallbackMessage;
   try {
     const err = await res.json();
     message = err.error || err.detail || fallbackMessage;
   } catch {}
-  const error = new Error(message) as any;
+  const error = new Error(message) as Error & { status?: number };
   error.status = res.status;
   throw error;
 };
 
 export const api = {
+  baseUrl: API_BASE_URL,
+
   login: async (email: string, password: string) => {
     const res = await fetch(`${API_BASE_URL}/auth/login`, {
       method: "POST",
@@ -40,7 +49,7 @@ export const api = {
       body: JSON.stringify({ email, password }),
     });
     if (!res.ok) {
-      await handleApiError(res, "Login failed");
+      await handleApiError(res, "Invalid email or password");
     }
     const data = await res.json();
     if (typeof window !== "undefined" && data.access_token) {
@@ -68,7 +77,7 @@ export const api = {
       body: JSON.stringify({ email, name, id }),
     });
     if (!res.ok) {
-      await handleApiError(res, "Google sync failed");
+      await handleApiError(res, "Google login sync failed");
     }
     const data = await res.json();
     if (typeof window !== "undefined" && data.access_token) {
@@ -78,89 +87,84 @@ export const api = {
   },
 
   chat: async (instruction: string) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/chat/instruction`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ instruction }),
-      });
-      
-      if (!response.ok) {
-        throw new Error("Failed to generate image");
-      }
-      return await response.json();
-    } catch (error) {
-      console.error(error);
-      throw error;
+    const response = await fetch(`${API_BASE_URL}/chat/instruction`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ instruction }),
+    });
+    if (!response.ok) {
+      await handleApiError(response, "Failed to generate image");
     }
+    return await response.json();
   },
 
-  uploadImage: async (file: File) => {
-    try {
-      // 1. Get presigned URL (authenticated)
-      const presignRes = await fetch(`${API_BASE_URL}/images/presign`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          filename: file.name,
-          mime_type: file.type,
-          size: file.size
-        }),
-      });
-      const presignData = await presignRes.json();
-      
-      if (!presignRes.ok) throw new Error(presignData.detail || "Failed to get upload URL");
-
-      // 2. Upload file directly to Cloudflare R2 (unauthenticated, signed S3 url)
-      const uploadRes = await fetch(presignData.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      
-      if (!uploadRes.ok) throw new Error("Failed to upload to Cloudflare R2");
-
-      // 3. Confirm upload (authenticated)
-      const confirmRes = await fetch(`${API_BASE_URL}/images/confirm`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          image_id: presignData.image_id,
-          delete_token: presignData.delete_token,
-          public_url: presignData.public_url,
-          size: file.size,
-          mime_type: file.type
-        }),
-      });
-      
-      if (!confirmRes.ok) throw new Error("Failed to confirm upload");
-      
-      return await confirmRes.json();
-    } catch (error) {
-      console.error(error);
-      throw error;
+  uploadImage: async (file: File, options?: { isBgRemoved?: boolean }) => {
+    // 1. Get presigned URL (authenticated + quota checked)
+    const presignRes = await fetch(`${API_BASE_URL}/images/presign`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        filename: file.name,
+        mime_type: file.type,
+        size: file.size,
+        is_bg_removed: Boolean(options?.isBgRemoved),
+      }),
+    });
+    if (!presignRes.ok) {
+      await handleApiError(presignRes, "Failed to prepare image upload");
     }
+    const presignData = await presignRes.json();
+
+    // 2. Upload file bytes directly to storage
+    const uploadRes = await fetch(presignData.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!uploadRes.ok) {
+      await handleApiError(uploadRes, "Failed to upload image file to storage");
+    }
+
+    // 3. Confirm upload metadata in database
+    const confirmRes = await fetch(`${API_BASE_URL}/images/confirm`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        image_id: presignData.image_id,
+        delete_token: presignData.delete_token,
+        public_url: presignData.public_url,
+        size: file.size,
+        mime_type: file.type,
+      }),
+    });
+    if (!confirmRes.ok) {
+      await handleApiError(confirmRes, "Failed to save image metadata");
+    }
+    return await confirmRes.json();
   },
 
   getMyImages: async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/images/me`, {
-        headers: getAuthHeaders()
-      });
-      if (!res.ok) {
-        await handleApiError(res, "Failed to fetch user images");
-      }
-      return await res.json();
-    } catch (e) {
-      console.error(e);
-      return [];
+    const res = await fetch(`${API_BASE_URL}/images/me`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to fetch user images");
     }
+    return await res.json();
+  },
+
+  getPublicImage: async (imageId: string) => {
+    const res = await fetch(`${API_BASE_URL}/images/public/${encodeURIComponent(imageId)}`);
+    if (!res.ok) {
+      await handleApiError(res, "Image not found");
+    }
+    return await res.json();
   },
 
   deleteImage: async (imageId: string) => {
-    const res = await fetch(`${API_BASE_URL}/images/${imageId}`, {
+    const res = await fetch(`${API_BASE_URL}/images/${encodeURIComponent(imageId)}`, {
       method: "DELETE",
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to delete image");
@@ -168,56 +172,59 @@ export const api = {
     return await res.json();
   },
 
+  fetchImageBlob: async (imageId: string): Promise<Blob> => {
+    const res = await fetch(`${API_BASE_URL}/images/${encodeURIComponent(imageId)}/raw`, {
+      headers: getAuthHeaders(null),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to load image for background removal");
+    }
+    return await res.blob();
+  },
+
   removeBackground: async (imageId: string) => {
-    const res = await fetch(`${API_BASE_URL}/images/${imageId}/remove-bg`, {
+    const res = await fetch(`${API_BASE_URL}/images/${encodeURIComponent(imageId)}/remove-bg`, {
       method: "POST",
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to remove background");
     }
     return await res.json();
   },
-  
+
   getAnalytics: async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/analytics/me`, {
-        headers: getAuthHeaders()
-      });
-      if (!res.ok) {
-        await handleApiError(res, "Failed to fetch analytics");
-      }
-      return await res.json();
-    } catch (e) {
-      console.error(e);
-      // Fallback for UI demonstration if backend auth fails
-      return { total_uploads: 14, total_bandwidth_bytes: 12582912, ai_quota_used: 14, ai_quota_total: 50 };
+    const res = await fetch(`${API_BASE_URL}/analytics/me`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to fetch analytics");
     }
+    return await res.json();
   },
 
   getMe: async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
       });
       if (!res.ok) {
         await handleApiError(res, "Failed to fetch profile");
       }
       return await res.json();
-    } catch (e: any) {
-      if (e.status === undefined) {
-        e.status = 0; // Signifies network connection failure
+    } catch (e: unknown) {
+      const err = e as Error & { status?: number };
+      if (err.status === undefined) {
+        err.status = 0; // Signifies network connection failure
       }
-      throw e;
+      throw err;
     }
   },
 
-  // ==========================================
-  // 👑 SUPERADMIN PANEL API CALLS
-  // ==========================================
+  // SUPERADMIN PANEL API CALLS
   adminGetUsers: async () => {
     const res = await fetch(`${API_BASE_URL}/admin/users`, {
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to fetch users");
@@ -226,10 +233,10 @@ export const api = {
   },
 
   adminUpdateUserStatus: async (user_id: string, is_active: boolean) => {
-    const res = await fetch(`${API_BASE_URL}/admin/users/${user_id}/status`, {
+    const res = await fetch(`${API_BASE_URL}/admin/users/${encodeURIComponent(user_id)}/status`, {
       method: "PUT",
       headers: getAuthHeaders(),
-      body: JSON.stringify({ is_active })
+      body: JSON.stringify({ is_active }),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to update status");
@@ -238,10 +245,10 @@ export const api = {
   },
 
   adminUpdateUserTier: async (user_id: string, tier: string) => {
-    const res = await fetch(`${API_BASE_URL}/admin/users/${user_id}/tier`, {
+    const res = await fetch(`${API_BASE_URL}/admin/users/${encodeURIComponent(user_id)}/tier`, {
       method: "PUT",
       headers: getAuthHeaders(),
-      body: JSON.stringify({ tier })
+      body: JSON.stringify({ tier }),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to update tier");
@@ -251,11 +258,11 @@ export const api = {
 
   adminGetStats: async () => {
     const res = await fetch(`${API_BASE_URL}/admin/stats`, {
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
     });
     if (!res.ok) {
       await handleApiError(res, "Failed to fetch stats");
     }
     return await res.json();
-  }
+  },
 };

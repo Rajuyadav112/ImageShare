@@ -1,488 +1,753 @@
 "use client";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import PricingSection from "@/components/PricingSection";
 import { api } from "@/lib/api";
-import ImageViewer from "@/components/ImageViewer";
 
-type Message = { role: "user" | "ai", text: string, imageUrl?: string };
-type UploadedImage = { id: string, url: string, name: string };
+const FAQS = [
+  {
+    q: "How do I start uploading images on ImageShare?",
+    a: "Click 'Go to Dashboard' and create a free account in seconds using Email or 1-Click Google Sign-In. Inside your dashboard, you can drag & drop, browse files, or press Ctrl+V to paste images and get instant live links.",
+  },
+  {
+    q: "Are the generated image URLs permanent and direct?",
+    a: "Yes. Every uploaded image gets a clean, direct embeddable URL that works smoothly in websites, HTML <img> tags, Markdown docs, GitHub READMEs, blogs, and e-commerce product sheets until you delete it.",
+  },
+  {
+    q: "Does ImageShare add any watermarks to my images?",
+    a: "Never. Both your original uploads and AI background-removed transparent PNGs are 100% watermark-free across all plans, including Free.",
+  },
+  {
+    q: "What image formats and file sizes are supported?",
+    a: "ImageShare supports JPEG, PNG, WEBP, and GIF formats. Free accounts support up to 10 MB per image (100 MB total), Pro supports 50 MB per image (10 GB total), and Business supports 100 MB per image (100 GB total).",
+  },
+  {
+    q: "How does the 1-Click AI Background Remover work?",
+    a: "Inside your dashboard gallery, click the menu on any uploaded image and select 'Remove BG (AI)'. Our AI cleanly isolates the subject and saves a transparent PNG directly into your gallery with its own shareable URL.",
+  },
+  {
+    q: "Can I use ImageShare for Amazon, Flipkart, Meesho, or Shopify listings?",
+    a: "Yes! E-commerce sellers use ImageShare to remove cluttered backgrounds and immediately copy clean direct image links for catalog spreadsheets and storefronts.",
+  },
+  {
+    q: "What is included in Free (₹0), Pro (₹499/mo), and Business (₹999/mo)?",
+    a: "Free (₹0) includes 100 MB storage and 5 daily AI background removals. Pro (₹499/mo) unlocks 10 GB storage, 50 MB uploads, and unlimited HD AI background removals. Business (₹999/mo) scales up to 100 GB storage, 100 MB files, AI Copilot, Developer API early access, and dedicated support.",
+  },
+  {
+    q: "Can I delete my images or cancel a plan anytime?",
+    a: "Yes. You own 100% of your content. You can permanently delete any image from your dashboard in one click, and plans come with zero lock-in contracts.",
+  },
+];
 
-export default function Home() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
-  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [isSuperadmin, setIsSuperadmin] = useState(false);
-  const [userName, setUserName] = useState("User");
-  const [userEmail, setUserEmail] = useState("");
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  const [processingImageId, setProcessingImageId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+const FEATURES = [
+  {
+    title: "Instant Direct Image URLs",
+    desc: "Get clean, permanent URLs that render directly inside websites, HTML <img> tags, Markdown docs, Slack, and e-commerce catalog sheets.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+    ),
+  },
+  {
+    title: "1-Click AI Background Removal",
+    desc: "Convert raw product shots and portraits into crisp transparent PNG cutouts inside your dashboard — zero watermarks, zero Photoshop.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+      </svg>
+    ),
+  },
+  {
+    title: "Drag, Drop & Ctrl+V Paste",
+    desc: "Upload single or multiple images effortlessly — or capture a screenshot and press Ctrl+V anywhere in your dashboard for instant hosting.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+    ),
+  },
+  {
+    title: "Share Pages & Embed Codes",
+    desc: "Every image automatically gets a clean public viewer page (/v/id) plus 1-click copy tabs for Direct URL, Markdown, and HTML embed.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polyline points="16 18 22 12 16 6" />
+        <polyline points="8 6 2 12 8 18" />
+      </svg>
+    ),
+  },
+  {
+    title: "Live Storage & Usage Analytics",
+    desc: "Track total hosted files, storage quota consumed, AI removals, and real 7-day upload activity from one clean analytics dashboard.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <line x1="18" y1="20" x2="18" y2="10" />
+        <line x1="12" y1="20" x2="12" y2="4" />
+        <line x1="6" y1="20" x2="6" y2="14" />
+      </svg>
+    ),
+  },
+  {
+    title: "Secure Personal Workspace",
+    desc: "Protected with JWT authentication and 1-click Google Sign-In. Search your entire library in milliseconds and delete any file permanently.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    ),
+  },
+];
+
+export default function LandingPage() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userTier, setUserTier] = useState<string | undefined>(undefined);
+  const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [demoCopied, setDemoCopied] = useState(false);
+  const [demoRemovedBg, setDemoRemovedBg] = useState(false);
 
   useEffect(() => {
-    const handleOutsideClick = () => {
-      setActiveMenuId(null);
-    };
-    window.addEventListener("click", handleOutsideClick);
-    return () => window.removeEventListener("click", handleOutsideClick);
-  }, []);
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) return;
 
-  useEffect(() => {
-    api.getMe()
-      .then(profile => {
-        setConnectionError(null);
-        if (profile.is_superadmin) setIsSuperadmin(true);
-        if (profile.name) setUserName(profile.name);
-        if (profile.email) setUserEmail(profile.email);
-        
-        // Fetch historical uploads on mount to prevent images disappearing on reload
-        api.getMyImages()
-          .then(images => {
-            const mapped = images.map((img: any) => ({
-              id: img.id,
-              url: img.url,
-              name: img.url.split('/').pop() || img.id
-            }));
-            setUploadedImages(mapped);
-          })
-          .catch(console.error);
+    api
+      .getMe()
+      .then((profile) => {
+        setIsLoggedIn(true);
+        setUserTier(profile.tier);
+        setUserEmail(profile.email);
       })
-      .catch((err: any) => {
-        if (err.status === 0 || err.status >= 500) {
-          setConnectionError("Backend server is offline or unreachable. Please make sure it is running.");
-        } else {
-          window.location.href = "/login";
-        }
+      .catch(() => {
+        setIsLoggedIn(false);
       });
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    window.location.href = "/login";
-  };
-
-  const getInitials = (name: string) => {
-    if (!name) return "U";
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return parts[0].substring(0, 2).toUpperCase();
-  };
-
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-    const userMsg = input.trim();
-    setMessages(prev => [...prev, { role: "user", text: userMsg }]);
-    setInput("");
-    setIsLoading(true);
-
-    try {
-      const data = await api.chat(userMsg);
-      setMessages(prev => [...prev, { 
-        role: "ai", 
-        text: data.message, 
-        imageUrl: data.generated_image_url 
-      }]);
-    } catch (error) {
-      setMessages(prev => [...prev, { role: "ai", text: "Sorry, I encountered an error. Please try again." }]);
-    } finally {
-      setIsLoading(false);
+  const handleGoToDashboard = () => {
+    if (isLoggedIn) {
+      window.location.href = "/dashboard";
+    } else {
+      window.location.href = "/signup";
     }
   };
 
-  const handleDelete = async (imageId: string) => {
-    if (!confirm("Are you sure you want to delete this image?")) return;
-    try {
-      await api.deleteImage(imageId);
-      setUploadedImages(prev => prev.filter(img => img.id !== imageId));
-      alert("Image deleted successfully!");
-    } catch (error: any) {
-      alert(error.message || "Failed to delete image");
-    }
-  };
-
-  const handleRemoveBackground = async (imageId: string) => {
-    setProcessingImageId(imageId);
-    try {
-      const data = await api.removeBackground(imageId);
-      const newImg = {
-        id: data.id,
-        url: data.url,
-        name: data.url.split('/').pop() || data.id
-      };
-      setUploadedImages(prev => [newImg, ...prev]);
-      alert("Background removed successfully! Transparent version added to your gallery.");
-    } catch (error: any) {
-      console.error(error);
-      alert(error.message || "Failed to remove background");
-    } finally {
-      setProcessingImageId(null);
-    }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    setIsUploading(true);
-    try {
-      const data = await api.uploadImage(file);
-      setUploadedImages(prev => [{ id: data.id, url: data.url, name: file.name }, ...prev]);
-    } catch (error) {
-      alert("Upload failed. Make sure your local backend is running!");
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
+  const demoUrl = demoRemovedBg
+    ? "https://i.getimageshare.com/sneaker_nobg.png"
+    : "https://i.getimageshare.com/sneaker-hd.jpg";
 
   return (
-    <main className="flex flex-col h-screen w-full overflow-hidden bg-slate-50 text-slate-900">
-      {connectionError && (
-        <div className="bg-red-50 border-b border-red-200 px-4 py-3 text-red-800 text-sm font-medium flex items-center justify-between shrink-0 z-30">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">⚠️</span>
-            <span>{connectionError}</span>
-          </div>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-800 rounded text-xs transition-colors cursor-pointer"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      
-      {/* TOP NAVBAR */}
-      <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 sm:px-8 z-20 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-            A
-          </div>
-          <span className="text-lg font-bold tracking-tight text-slate-900 hidden sm:block">ImageShare</span>
-        </div>
+    <main className="min-h-screen bg-white text-slate-900 flex flex-col scroll-smooth antialiased">
+      {/* STICKY NAVBAR */}
+      <header className="sticky top-0 z-30 h-18 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-6 sm:px-10 lg:px-12">
+        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-6">
+          <a href="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-lg text-white shadow-xs">
+              I
+            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900">
+              ImageShare
+            </span>
+          </a>
 
-        {/* Navigation Tabs */}
-        <nav className="flex items-center gap-0.5 sm:gap-1 text-xs sm:text-sm font-medium">
-          <a href="/" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md bg-blue-50 text-blue-700">
-            <span className="hidden sm:inline">Get Started</span>
-            <span className="inline sm:hidden">Start</span>
-          </a>
-          <a href="/analytics" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
-            <span className="hidden sm:inline">Usage Analytics</span>
-            <span className="inline sm:hidden">Analytics</span>
-          </a>
-          {isSuperadmin && (
-            <a href="/admin" className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
-              <span className="hidden sm:inline">Control Panel</span>
-              <span className="inline sm:hidden">Admin</span>
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+            <a href="#features" className="hover:text-slate-900 transition-colors">
+              Features
             </a>
-          )}
-        </nav>
+            <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
+              How It Works
+            </a>
+            <a href="#benefits" className="hover:text-slate-900 transition-colors">
+              Benefits
+            </a>
+            <a href="#why-us" className="hover:text-slate-900 transition-colors">
+              Why Us
+            </a>
+            <a href="#pricing" className="hover:text-slate-900 transition-colors">
+              Pricing
+            </a>
+            <a href="#faqs" className="hover:text-slate-900 transition-colors">
+              FAQs
+            </a>
+          </nav>
 
-        {/* Right Action Items */}
-        <div className="flex items-center gap-2 sm:gap-4">
-          <button 
-            onClick={() => setIsChatOpen(prev => !prev)}
-            className={`flex items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2 rounded-lg border text-xs sm:text-sm font-medium transition-all cursor-pointer ${
-              isChatOpen 
-                ? "bg-blue-50 border-blue-200 text-blue-700 font-semibold" 
-                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-            <span className="hidden sm:inline">✨ Media AI</span>
-          </button>
-          
-          <div className="h-6 w-[1px] bg-slate-200 hidden sm:block"></div>
-
-          <div className="relative">
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsDropdownOpen(prev => !prev);
-              }}
-              className="flex items-center gap-1.5 sm:gap-2 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
-                {getInitials(userName)}
-              </div>
-              <span className="text-sm font-semibold text-slate-800 hidden md:inline max-w-[120px] truncate">{userName}</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`text-slate-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}><polyline points="6 9 12 15 18 9"></polyline></svg>
-            </button>
-
-            {isDropdownOpen && (
-              /* Dropdown Menu */
-              <div 
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-2 z-40"
+          <div className="flex items-center gap-3">
+            {!isLoggedIn && (
+              <a
+                href="/login"
+                className="px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors"
               >
-                  <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-xs font-medium text-slate-400">Signed in as</p>
-                    <p className="text-sm font-semibold text-slate-800 truncate">{userName}</p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">{userEmail}</p>
-                  </div>
-                  <div className="py-1">
-                    <button
-                      onClick={handleLogout}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 font-medium transition-colors cursor-pointer flex items-center gap-2"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                      Logout
-                    </button>
-                  </div>
-                </div>
+                Sign In
+              </a>
             )}
+            <button
+              onClick={handleGoToDashboard}
+              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer flex items-center gap-2"
+            >
+              <span>Go to Dashboard</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* WORKSPACE AREA */}
-      <div className="flex-1 flex overflow-hidden">
-        
-        {/* Main Work Area */}
-        <section className="flex-1 p-8 overflow-y-auto">
-          <div className="max-w-4xl w-full mx-auto flex flex-col gap-8">
-            
-            {/* Header */}
-            <div className="flex items-start gap-4">
-              <div className="text-4xl">🚀</div>
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900 mb-1">Hey {userName}, welcome to ImageShare!</h1>
-                <p className="text-slate-600">Complete the onboarding to start delivering optimized images.</p>
-              </div>
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-white pt-20 pb-24 sm:pt-28 sm:pb-32 px-6 sm:px-10 lg:px-12">
+        {/* Subtle clean background grid + soft radial tint */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.4]"
+          style={{
+            backgroundImage:
+              "radial-gradient(#cbd5e1 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+        <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[420px] rounded-full bg-blue-100/60 blur-3xl" />
+
+        <div className="relative max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-14 lg:gap-16 items-center">
+          {/* Left Hero Content */}
+          <div className="lg:col-span-7 flex flex-col items-start gap-7">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-slate-200 shadow-2xs text-slate-700 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-blue-600" />
+              Cloud Image Hosting &amp; 1-Click AI Background Removal
             </div>
 
-            {/* Upload Area */}
-            <div className="saas-panel p-6 bg-white border border-slate-200 shadow-sm rounded-xl">
-              <h2 className="text-lg font-semibold text-slate-800 mb-4">Get started with Media Delivery</h2>
-              
-              <input 
-                type="file" 
-                id="file-upload"
-                ref={fileInputRef} 
-                onChange={handleFileUpload} 
-                className="hidden" 
-                accept="image/jpeg, image/png, image/webp, image/gif" 
-              />
-              
-              <label 
-                htmlFor="file-upload"
-                className="border-2 border-dashed border-slate-200 rounded-xl p-10 flex flex-col items-center justify-center text-center hover:bg-slate-50 hover:border-blue-300 transition-all cursor-pointer group block"
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-slate-900 leading-[1.08]">
+              Upload images, remove backgrounds, share{" "}
+              <span className="text-blue-600">instant live links.</span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+              Replace slow image hosts and watermarked editors with one fast, reliable platform.
+              Built for e-commerce sellers, developers, and modern creators.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <button
+                onClick={handleGoToDashboard}
+                className="px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-semibold shadow-md shadow-blue-600/20 transition-all cursor-pointer flex items-center gap-2"
               >
-                <div className="bg-blue-50 p-4 rounded-full text-blue-600 mb-4 group-hover:scale-110 transition-transform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Go to Dashboard</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+              <a
+                href="#pricing"
+                className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-2xs text-sm sm:text-base font-semibold transition-all"
+              >
+                Explore Pricing
+              </a>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2.5 text-xs sm:text-sm text-slate-500 font-medium pt-2">
+              <span className="flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-600">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Free plan included
+              </span>
+              <span className="flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-600">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Zero watermarks
+              </span>
+              <span className="flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-600">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Direct embeddable links
+              </span>
+            </div>
+          </div>
+
+          {/* Right Sleek Interactive Studio Preview */}
+          <div className="lg:col-span-5">
+            <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xl shadow-slate-200/60 overflow-hidden">
+              <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  <span className="ml-2 font-mono text-slate-500 text-[11px]">
+                    getimageshare.com/dashboard
+                  </span>
                 </div>
-                <h3 className="text-slate-800 font-semibold mb-1">
-                  {isUploading ? "Uploading..." : "Upload files or drag here"}
-                </h3>
-                <p className="text-slate-500 text-sm">Drag and drop your files here or click to browse.</p>
-              </label>
-            </div>
-
-            {/* Gallery Area */}
-            <div className="saas-panel p-6 bg-white border border-slate-200 shadow-sm rounded-xl">
-               <h2 className="text-lg font-semibold text-slate-800 mb-4">Media Collections</h2>
-               {uploadedImages.length === 0 ? (
-                  <div className="text-slate-500 text-sm py-12 text-center border border-slate-100 rounded-xl bg-slate-50">
-                    No assets uploaded yet. Use the upload box or tell Media AI to generate one.
-                  </div>
-               ) : (
-                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {uploadedImages.map((img, i) => (
-                      <div key={i} className="border border-slate-200 rounded-xl p-3 flex flex-col gap-3 group bg-white shadow-sm hover:shadow-md transition-shadow relative">
-                        <div className="relative aspect-video bg-slate-100 rounded-lg overflow-hidden">
-                          <img 
-                            src={img.url} 
-                            className="absolute inset-0 w-full h-full object-cover cursor-zoom-in group-hover:scale-[1.02] transition-transform duration-200" 
-                            alt={img.name} 
-                            onClick={() => setSelectedImageUrl(img.url)}
-                            title="Click to view full resolution"
-                          />
-                          
-                          {/* Floating Actions Menu Button */}
-                          <div className="absolute top-2 right-2 z-10">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveMenuId(activeMenuId === img.id ? null : img.id);
-                              }}
-                              className="w-8 h-8 rounded-lg bg-white/95 backdrop-blur-sm shadow-md border border-slate-200/50 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-all cursor-pointer hover:scale-105"
-                              title="Image Actions"
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
-                            </button>
-                            
-                            {activeMenuId === img.id && (
-                              <div 
-                                onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 mt-1 w-32 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20"
-                              >
-                                <button
-                                  onClick={() => {
-                                    setSelectedImageUrl(img.url);
-                                    setActiveMenuId(null);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1.5 cursor-pointer font-medium"
-                                >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                  View Image
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    handleRemoveBackground(img.id);
-                                    setActiveMenuId(null);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1.5 cursor-pointer font-medium border-t border-slate-100"
-                                >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-blue-600"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                  Remove BG
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    handleDelete(img.id);
-                                    setActiveMenuId(null);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 transition-colors flex items-center gap-1.5 cursor-pointer font-semibold border-t border-slate-100"
-                                >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                  Delete Image
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                       <div>
-                         <p className="text-slate-800 text-sm font-medium truncate mb-2" title={img.name}>{img.name}</p>
-                         <div className="flex gap-2">
-                           <input type="text" readOnly value={img.url} className="flex-1 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-600 outline-none" />
-                           <button 
-                             className="btn-secondary px-3 py-1 text-xs active:bg-slate-200 transition-colors cursor-pointer"
-                             onClick={() => {
-                               navigator.clipboard.writeText(img.url);
-                               alert("Image URL copied to clipboard!");
-                             }}
-                           >
-                             Copy
-                           </button>
-                         </div>
-                       </div>
-                       {processingImageId === img.id && (
-                         <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm rounded-xl z-20 flex flex-col items-center justify-center text-white gap-2 p-4 transition-all duration-300">
-                           <div className="relative w-10 h-10 flex items-center justify-center">
-                             <div className="absolute w-full h-full rounded-full border-4 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent animate-spin"></div>
-                             <div className="absolute w-full h-full rounded-full border-4 border-slate-500/30"></div>
-                             <span className="text-xs">✨</span>
-                           </div>
-                           <span className="text-xs font-semibold tracking-wider uppercase animate-pulse">Removing BG...</span>
-                         </div>
-                       )}
-                     </div>
-                   ))}
-                 </div>
-               )}
-            </div>
-
-          </div>
-        </section>
-
-        {/* SIDE-DOCKED COPILET CHAT */}
-        <aside className={`border-l border-slate-200 bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
-          isChatOpen ? "w-[380px]" : "w-0 overflow-hidden border-l-0"
-        }`}>
-          {/* AI Header */}
-          <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">
-            <div className="flex items-center gap-2">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-blue-600"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-              <h2 className="text-sm font-semibold text-slate-800">Media AI Copilot</h2>
-            </div>
-            <button 
-              onClick={() => setIsChatOpen(false)}
-              className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-          </div>
-
-          {/* AI Chat History */}
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-slate-50">
-            {messages.length === 0 && (
-              <div className="text-slate-400 text-center mt-10 text-xs flex flex-col items-center gap-2 px-4">
-                <p className="text-base text-slate-700 font-semibold">Hi there! 👋</p>
-                <p className="leading-relaxed">I can help you generate or edit images. Just ask me to generate assets, and they will automatically appear in your media library.</p>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">
+                  LIVE DEMO
+                </span>
               </div>
-            )}
-            {messages.map((msg, i) => (
-              msg.role === "user" ? (
-                <div key={i} className="self-end max-w-[85%] bg-blue-600 text-white p-3 rounded-2xl rounded-tr-none text-xs shadow-sm">
-                  <p className="leading-relaxed">{msg.text}</p>
+
+              <div className="p-6 flex flex-col gap-5">
+                {/* Visual Preview Canvas */}
+                <div
+                  className={`relative h-56 rounded-xl border border-slate-200/80 flex flex-col items-center justify-center transition-all duration-300 overflow-hidden ${
+                    demoRemovedBg
+                      ? ""
+                      : "bg-gradient-to-br from-amber-100 via-orange-50 to-sky-100"
+                  }`}
+                  style={
+                    demoRemovedBg
+                      ? {
+                          backgroundImage:
+                            "linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)",
+                          backgroundSize: "20px 20px",
+                          backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
+                        }
+                      : undefined
+                  }
+                >
+                  <div className="text-8xl drop-shadow-xl select-none transition-transform duration-300 hover:scale-105">
+                    👟
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2">
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold shadow-2xs ${
+                        demoRemovedBg
+                          ? "bg-emerald-600 text-white"
+                          : "bg-white/95 text-slate-700 border border-slate-200"
+                      }`}
+                    >
+                      {demoRemovedBg ? "✨ Transparent PNG Ready!" : "Original Uploaded Photo"}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/90 text-slate-600 border border-slate-200">
+                      {demoRemovedBg ? "214 KB" : "486 KB"}
+                    </span>
+                  </div>
                 </div>
-              ) : (
-                <div key={i} className="self-start max-w-[90%] bg-white border border-slate-200 text-slate-800 p-3 rounded-2xl rounded-tl-none flex flex-col gap-3 text-xs shadow-sm">
-                  <p className="leading-relaxed">{msg.text}</p>
-                  {msg.imageUrl && (
-                    <div className="w-full bg-slate-100 rounded-lg border border-slate-200 flex flex-col overflow-hidden">
-                      <img 
-                        src={msg.imageUrl} 
-                        alt="Generated" 
-                        className="w-full object-contain cursor-zoom-in hover:opacity-90 transition-opacity" 
-                        onClick={() => setSelectedImageUrl(msg.imageUrl || null)}
-                        title="Click to view full resolution"
-                      />
-                      <div className="p-2 bg-white border-t border-slate-100">
-                        <input type="text" readOnly value={msg.imageUrl} className="w-full bg-transparent border-none text-[10px] text-slate-500 outline-none" />
-                      </div>
+
+                {/* Interactive Action Toggle */}
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDemoRemovedBg((prev) => !prev)}
+                    className={`py-2.5 px-3.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                      demoRemovedBg
+                        ? "bg-white hover:bg-slate-50 text-slate-700 border-slate-200"
+                        : "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                    }`}
+                  >
+                    {demoRemovedBg ? "Show Original" : "Try AI Remove BG"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGoToDashboard}
+                    className="py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all cursor-pointer"
+                  >
+                    Upload Your Own →
+                  </button>
+                </div>
+
+                {/* Live URL Copy Row */}
+                <div className="flex flex-col gap-2 pt-1">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Direct Shareable URL
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={demoUrl}
+                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-700 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(demoUrl);
+                        setDemoCopied(true);
+                        setTimeout(() => setDemoCopied(false), 1800);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer shrink-0 transition-colors"
+                    >
+                      {demoCopied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* METRICS STRIP */}
+      <section className="border-y border-slate-200/80 bg-slate-50/70 py-12 px-6 sm:px-10 lg:px-12">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          {[
+            { value: "99.9%", label: "Cloud Uptime Reliability" },
+            { value: "< 150ms", label: "Fast Global Delivery" },
+            { value: "0%", label: "Watermarks on Any Plan" },
+            { value: "1-Click", label: "AI Background Removal" },
+          ].map((stat) => (
+            <div key={stat.label} className="flex flex-col items-center gap-1.5">
+              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                {stat.value}
+              </span>
+              <span className="text-xs sm:text-sm text-slate-500 font-medium">{stat.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CORE FEATURES */}
+      <section id="features" className="py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-white">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold tracking-wide mb-4">
+              FEATURES
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              Everything you need to host, clean &amp; share media
+            </h2>
+            <p className="text-slate-600 text-base mt-4 leading-relaxed">
+              Designed for speed and clarity — no bloated menus, no pop-up ads, no broken links.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {FEATURES.map((feat) => (
+              <div
+                key={feat.title}
+                className="p-8 rounded-2xl border border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col gap-4"
+              >
+                <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center">
+                  {feat.icon}
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 tracking-tight">{feat.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{feat.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section
+        id="how-it-works"
+        className="py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-slate-950 text-white"
+      >
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-blue-400 text-xs font-semibold tracking-wide mb-4">
+              HOW IT WORKS
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              From local file to live URL in 3 steps
+            </h2>
+            <p className="text-slate-400 text-base mt-4 leading-relaxed">
+              Zero setup time. Sign in once and streamline your entire image workflow.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {[
+              {
+                step: "01",
+                title: "Create Your Free Account",
+                desc: "Click 'Go to Dashboard' and sign up with Email or 1-click Google Sign-In. Your personal workspace opens immediately.",
+              },
+              {
+                step: "02",
+                title: "Upload, Drag-Drop or Paste",
+                desc: "Drop multiple product images, designs, or screenshots into your gallery. Every upload is securely stored and indexed.",
+              },
+              {
+                step: "03",
+                title: "Remove BG & Share Anywhere",
+                desc: "Clean backgrounds in 1 click, copy your direct link, Markdown, or HTML embed snippet, and publish anywhere online.",
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="p-8 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col gap-4"
+              >
+                <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 font-mono font-bold text-sm">
+                  {item.step}
+                </span>
+                <h3 className="text-xl font-bold tracking-tight">{item.title}</h3>
+                <p className="text-sm text-slate-400 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* REAL-WORLD BENEFITS */}
+      <section id="benefits" className="py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-slate-50/70 border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border border-slate-200 text-emerald-700 text-xs font-semibold tracking-wide mb-4">
+              WHO IT&apos;S BUILT FOR
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              Built to save hours every single week
+            </h2>
+            <p className="text-slate-600 text-base mt-4 leading-relaxed">
+              Practical media tools designed for sellers, developers, creators, and teams who want
+              results without friction.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {[
+              {
+                tag: "E-Commerce Sellers",
+                title: "Amazon, Flipkart, Meesho & Shopify Ready",
+                points: [
+                  "Remove busy product backgrounds in 1 click without Photoshop",
+                  "Get permanent direct image URLs ready for CSV bulk catalog sheets",
+                  "Keep all product variants neatly searchable inside one gallery",
+                ],
+              },
+              {
+                tag: "Developers & Bloggers",
+                title: "Clean Direct Links Without Complex CDN Setup",
+                points: [
+                  "Paste screenshots (Ctrl+V) and instantly copy Markdown embed syntax",
+                  "Direct raw links work in GitHub READMEs, Notion, blogs & web apps",
+                  "Monitor storage consumption & uploads in a clean analytics view",
+                ],
+              },
+              {
+                tag: "Creators & Designers",
+                title: "Share Transparent Cutouts & Visual Assets Fast",
+                points: [
+                  "Checkerboard preview for transparent PNGs so you inspect every edge",
+                  "Send clean public viewer links (/v/id) to clients with Download buttons",
+                  "No forced compression blur or intrusive third-party ad pages",
+                ],
+              },
+              {
+                tag: "Agencies & Teams",
+                title: "One Central Hub Instead of 3 Paid Tools",
+                points: [
+                  "Replace separate image hosts and paid background-removal apps",
+                  "Scale up to 100 GB storage and 100 MB files on the Business plan",
+                  "Flat transparent INR pricing with zero surprise bandwidth bills",
+                ],
+              },
+            ].map((card) => (
+              <div
+                key={card.title}
+                className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-9 shadow-2xs hover:shadow-md transition-all flex flex-col gap-5"
+              >
+                <span className="self-start px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                  {card.tag}
+                </span>
+                <h3 className="text-xl font-bold text-slate-900 tracking-tight">{card.title}</h3>
+                <ul className="flex flex-col gap-3 text-sm text-slate-600">
+                  {card.points.map((pt) => (
+                    <li key={pt} className="flex items-start gap-3">
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        className="text-emerald-600 shrink-0 mt-0.5"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span className="leading-relaxed">{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* WHY CHOOSE IMAGESHARE (COMPARISON) */}
+      <section id="why-us" className="py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-white">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold tracking-wide mb-4">
+              WHY IMAGESHARE
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              One unified platform instead of scattered tools
+            </h2>
+            <p className="text-slate-600 text-base mt-4 leading-relaxed">
+              See how ImageShare compares against basic free image hosts and standalone paid
+              background removers.
+            </p>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-2xl shadow-xs bg-white">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="py-4 px-6 font-semibold text-slate-700">Capability</th>
+                  <th className="py-4 px-6 font-bold text-blue-700 bg-blue-50/50">ImageShare</th>
+                  <th className="py-4 px-6 font-semibold text-slate-500">Free Image Hosts</th>
+                  <th className="py-4 px-6 font-semibold text-slate-500">BG Remover Apps</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {[
+                  ["Permanent Direct Image URLs", "Included", "Often expires / ads", "No hosting"],
+                  ["1-Click AI Background Removal", "Built-in", "Not available", "Low-res / paid"],
+                  ["Zero Watermarks", "Always clean", "Ad wrappers", "Watermarked free"],
+                  ["Ctrl+V Paste & Multi-Upload", "Instant", "Limited", "Single file"],
+                  ["Markdown & HTML Embed Codes", "1-Click Copy", "Basic", "None"],
+                  ["Personal Gallery + Analytics", "Full Dashboard", "Hard to manage", "Temporary"],
+                ].map(([cap, us, host, bg]) => (
+                  <tr key={cap} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="py-4 px-6 font-medium text-slate-800">{cap}</td>
+                    <td className="py-4 px-6 font-semibold text-emerald-700 bg-blue-50/25">
+                      <span className="inline-flex items-center gap-2">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        {us}
+                      </span>
+                    </td>
+                    <td className="py-4 px-6 text-slate-500">{host}</td>
+                    <td className="py-4 px-6 text-slate-500">{bg}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING SECTION (FREE ₹0, PRO ₹499, BUSINESS ₹999) */}
+      <PricingSection
+        isLoggedIn={isLoggedIn}
+        currentTier={userTier}
+        userEmail={userEmail}
+      />
+
+      {/* FAQs SECTION */}
+      <section id="faqs" className="py-24 sm:py-32 px-6 sm:px-10 lg:px-12 bg-white">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-14">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold tracking-wide mb-4">
+              FAQS
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-slate-600 text-base mt-4">
+              Everything you need to know about hosting, AI background removal, and plans.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className={`border rounded-2xl bg-white overflow-hidden transition-all ${
+                    isOpen ? "border-slate-300 shadow-xs" : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 cursor-pointer"
+                  >
+                    <span className="font-semibold text-sm sm:text-base text-slate-900">
+                      {item.q}
+                    </span>
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-slate-900" : ""
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {isOpen && (
+                    <div className="px-6 pb-5 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-4">
+                      {item.a}
                     </div>
                   )}
                 </div>
-              )
-            ))}
-            {isLoading && (
-               <div className="self-start flex items-center gap-1.5 text-slate-400 bg-white border border-slate-200 p-3 rounded-2xl rounded-tl-none shadow-sm">
-                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></div>
-                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-               </div>
-            )}
+              );
+            })}
           </div>
+        </div>
+      </section>
 
-          {/* AI Input Area */}
-          <div className="p-4 bg-white border-t border-slate-200 shrink-0">
-            <div className="relative flex items-end">
-              <textarea 
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="Ask Media AI to generate or edit..." 
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-12 py-3 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"
-                rows={2}
-              />
-              <button 
-                onClick={handleSend} 
-                disabled={isLoading || !input.trim()} 
-                className="absolute right-2 bottom-2 w-8 h-8 bg-blue-600 hover:bg-blue-700 rounded flex items-center justify-center text-white disabled:opacity-50 transition-colors cursor-pointer"
+      {/* CLEAN FOOTER */}
+      <footer className="bg-slate-950 text-slate-400 pt-16 pb-12 px-6 sm:px-10 lg:px-12 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12 pb-12 border-b border-slate-800/80">
+          <div className="md:col-span-2 flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 text-white">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg">
+                I
+              </div>
+              <span className="text-lg font-bold tracking-tight">ImageShare</span>
+            </div>
+            <p className="text-sm text-slate-400 max-w-md leading-relaxed">
+              Fast, watermark-free cloud image hosting and 1-click AI background removal for
+              e-commerce sellers, developers, creators, and teams.
+            </p>
+            <div className="pt-1">
+              <button
+                onClick={handleGoToDashboard}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                Go to Dashboard →
               </button>
             </div>
           </div>
-        </aside>
-      </div>
 
-      {selectedImageUrl && (
-        <ImageViewer imageUrl={selectedImageUrl} onClose={() => setSelectedImageUrl(null)} />
-      )}
+          <div className="flex flex-col gap-3 text-sm">
+            <h4 className="text-white font-semibold mb-1">Product</h4>
+            <a href="#features" className="hover:text-white transition-colors">
+              Features
+            </a>
+            <a href="#benefits" className="hover:text-white transition-colors">
+              Benefits
+            </a>
+            <a href="/pricing" className="hover:text-white transition-colors">
+              Pricing
+            </a>
+            <a href="#faqs" className="hover:text-white transition-colors">
+              FAQs
+            </a>
+          </div>
+
+          <div className="flex flex-col gap-3 text-sm">
+            <h4 className="text-white font-semibold mb-1">Legal &amp; Support</h4>
+            <a href="/privacy" className="hover:text-white transition-colors">
+              Privacy Policy
+            </a>
+            <a href="/terms" className="hover:text-white transition-colors">
+              Terms of Service
+            </a>
+            <a href="/refund" className="hover:text-white transition-colors">
+              Refund Policy
+            </a>
+            <a href="/contact" className="hover:text-white transition-colors">
+              Contact Us
+            </a>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <span>© {new Date().getFullYear()} ImageShare (getimageshare.com). All rights reserved.</span>
+          <span>Built for fast, reliable media delivery.</span>
+        </div>
+      </footer>
     </main>
   );
 }
