@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import PricingSection from "@/components/PricingSection";
+import BrandLogo from "@/components/BrandLogo";
 import { api } from "@/lib/api";
 
 export default function PricingPage() {
@@ -52,13 +53,8 @@ export default function PricingPage() {
       {/* Dynamic Header: Dashboard Nav if logged in, Landing Nav if guest */}
       <header className="border-b border-slate-200 bg-white sticky top-0 z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8">
-          <a href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-              I
-            </div>
-            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-              ImageShare
-            </span>
+          <a href="/" className="shrink-0">
+            <BrandLogo size="sm" showText />
           </a>
 
           {isLoggedIn ? (

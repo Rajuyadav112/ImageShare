@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { api } from "@/lib/api";
 import ImageViewer from "@/components/ImageViewer";
+import BrandLogo from "@/components/BrandLogo";
 import { ToastContainer, ToastMessage } from "@/components/Toast";
 
 type UploadedImage = {
@@ -311,13 +312,8 @@ export default function DashboardPage() {
       {/* TOP NAVBAR */}
       <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8 gap-2">
-          <a href="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-              I
-            </div>
-            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-              ImageShare
-            </span>
+          <a href="/" className="shrink-0">
+            <BrandLogo size="sm" showText />
           </a>
 
           {/* Desktop Navigation Tabs */}

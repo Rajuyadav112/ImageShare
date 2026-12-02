@@ -1,12 +1,12 @@
 import React from "react";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
-        <a href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">I</div>
-          <span className="text-lg font-bold tracking-tight">ImageShare</span>
+        <a href="/">
+          <BrandLogo size="sm" showText />
         </a>
         <a href="/dashboard" className="btn-primary px-4 py-2 text-xs sm:text-sm">Go to Dashboard</a>
       </header>

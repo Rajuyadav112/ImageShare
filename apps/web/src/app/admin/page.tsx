@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 type UserRecord = {
   id: string;
@@ -146,12 +147,9 @@ export default function AdminDashboard() {
       {/* HEADER */}
       <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-              I
-            </div>
-            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 cursor-pointer" onClick={() => window.location.href='/'}>ImageShare</span>
-          </div>
+          <a href="/" className="shrink-0">
+            <BrandLogo size="sm" showText />
+          </a>
 
           {/* Desktop Navigation Tabs */}
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium">

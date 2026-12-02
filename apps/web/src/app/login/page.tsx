@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -48,11 +49,8 @@ export default function Login() {
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md bg-white border border-slate-200 shadow-sm rounded-2xl p-8 flex flex-col gap-6">
         <div className="text-center">
-          <a
-            href="/"
-            className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-2xl text-white mx-auto mb-4 shadow-sm"
-          >
-            I
+          <a href="/" className="inline-flex justify-center mb-4">
+            <BrandLogo size="lg" />
           </a>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Welcome Back</h1>
           <p className="text-slate-500 text-sm mt-1">Sign in to your ImageShare account</p>

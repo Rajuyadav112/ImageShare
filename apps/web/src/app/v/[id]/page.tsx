@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 type PublicImage = {
   id: string;
@@ -76,11 +77,8 @@ export default function PublicImageViewerPage() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
-        <a href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-lg text-white">
-            I
-          </div>
-          <span className="text-lg font-bold tracking-tight text-slate-900">ImageShare</span>
+        <a href="/">
+          <BrandLogo size="sm" showText />
         </a>
         <div className="flex items-center gap-2">
           <a

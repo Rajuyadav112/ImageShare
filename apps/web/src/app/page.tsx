@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import PricingSection from "@/components/PricingSection";
+import BrandLogo from "@/components/BrandLogo";
 import { api } from "@/lib/api";
 
 const FAQS = [
@@ -152,13 +153,8 @@ export default function LandingPage() {
       {/* STICKY RESPONSIVE NAVBAR */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto h-16 px-4 sm:px-8 lg:px-12 flex items-center justify-between gap-3">
-          <a href="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-base sm:text-lg text-white shadow-xs">
-              I
-            </div>
-            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-              ImageShare
-            </span>
+          <a href="/" className="shrink-0">
+            <BrandLogo size="md" showText />
           </a>
 
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600">
@@ -788,12 +784,7 @@ export default function LandingPage() {
       <footer className="bg-slate-950 text-slate-400 pt-14 pb-10 px-5 sm:px-8 lg:px-12 border-t border-slate-900">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-12 pb-10 border-b border-slate-800/80">
           <div className="col-span-2 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5 text-white">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg">
-                I
-              </div>
-              <span className="text-lg font-bold tracking-tight">ImageShare</span>
-            </div>
+            <BrandLogo size="sm" showText darkText={false} />
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">
               Fast, watermark-free cloud image hosting and 1-click AI background removal for
               e-commerce sellers, developers, creators, and teams.

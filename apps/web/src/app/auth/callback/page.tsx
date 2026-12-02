@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function AuthCallbackPage() {
   const [statusText, setStatusText] = useState("Completing Google sign-in...");
@@ -56,9 +57,7 @@ export default function AuthCallbackPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm flex flex-col items-center gap-4">
-        <div className="w-12 h-12 rounded-xl bg-blue-600 text-white font-bold text-2xl flex items-center justify-center">
-          I
-        </div>
+        <BrandLogo size="lg" />
         {error ? (
           <>
             <h1 className="text-lg font-bold text-slate-900">Sign-in Failed</h1>
