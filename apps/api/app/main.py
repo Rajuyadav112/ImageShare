@@ -8,7 +8,7 @@ from app.core.logging import setup_logging
 from app.core.exceptions import AuraException, aura_exception_handler, global_exception_handler
 from app.core.rate_limit import GlobalRateLimitMiddleware
 from app.db.database import init_db
-from app.api.routers import auth, images, ai_chat, analytics, admin
+from app.api.routers import auth, images, ai_chat, analytics, admin, billing
 
 setup_logging()
 
@@ -64,3 +64,4 @@ app.include_router(images.router, prefix=f"{settings.API_V1_STR}/images")
 app.include_router(ai_chat.router, prefix=f"{settings.API_V1_STR}/chat")
 app.include_router(analytics.router, prefix=f"{settings.API_V1_STR}/analytics")
 app.include_router(admin.router, prefix=f"{settings.API_V1_STR}")
+app.include_router(billing.router, prefix=f"{settings.API_V1_STR}/billing")

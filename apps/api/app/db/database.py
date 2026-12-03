@@ -37,6 +37,7 @@ def init_db():
     # Ensure all models are imported before creating tables
     from app.models.user import User  # noqa: F401
     from app.models.image import Image  # noqa: F401
+    from app.models.billing import BillingTransaction  # noqa: F401
     SQLModel.metadata.create_all(engine)
 
 

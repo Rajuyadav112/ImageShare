@@ -1,5 +1,6 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 
 export type PricingPlanId = "FREE" | "PRO" | "BUSINESS";
 
@@ -15,8 +16,10 @@ const PLANS = [
     id: "FREE" as PricingPlanId,
     name: "Free",
     tagline: "Everything you need to start hosting and sharing images.",
-    monthlyPrice: 0,
-    yearlyPrice: 0,
+    inrMonthly: 0,
+    inrYearly: 0,
+    usdMonthly: 0,
+    usdYearly: 0,
     badge: null,
     highlighted: false,
     ctaGuest: "Start Free",
@@ -35,8 +38,10 @@ const PLANS = [
     id: "PRO" as PricingPlanId,
     name: "Pro",
     tagline: "For active sellers, developers, bloggers, and creators.",
-    monthlyPrice: 499,
-    yearlyPrice: 399,
+    inrMonthly: 499,
+    inrYearly: 399,
+    usdMonthly: 9,
+    usdYearly: 7,
     badge: "Most Popular",
     highlighted: true,
     ctaGuest: "Get Started with Pro",
@@ -45,9 +50,9 @@ const PLANS = [
       "10 GB High-Speed Cloud Storage",
       "Up to 50 MB per image upload",
       "Unlimited HD AI Background Removal",
-      "Multi-File Drag & Drop + Ctrl+V Paste",
+      "1-Click Pure White BG (E-Commerce)",
+      "Multi-File Drag & Drop + CSV Export",
       "Zero Watermarks & Permanent Links",
-      "Priority Processing Speed",
       "Priority Email Support",
     ],
   },
@@ -55,8 +60,10 @@ const PLANS = [
     id: "BUSINESS" as PricingPlanId,
     name: "Business",
     tagline: "Built for e-commerce brands, agencies, and growing teams.",
-    monthlyPrice: 999,
-    yearlyPrice: 799,
+    inrMonthly: 999,
+    inrYearly: 799,
+    usdMonthly: 19,
+    usdYearly: 15,
     badge: "Best Value",
     highlighted: false,
     ctaGuest: "Get Started with Business",
@@ -66,7 +73,7 @@ const PLANS = [
       "Up to 100 MB per image upload",
       "Unlimited HD AI Background Removal & Priority Queue",
       "Developer API Access (Early Access)",
-      "Bulk E-commerce Workflow & Exports",
+      "Bulk E-commerce Workflow & CSV Exports",
       "Custom Domain Support Ready",
       "Dedicated Priority Support",
     ],
@@ -80,12 +87,47 @@ export default function PricingSection({
   compactHeader = false,
 }: PricingSectionProps) {
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
+  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
+  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [loadingPlanId, setLoadingPlanId] = useState<PricingPlanId | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<(typeof PLANS)[number] | null>(null);
   const [requestSubmitted, setRequestSubmitted] = useState(false);
 
   const normalizedTier = (currentTier || "").toUpperCase();
 
-  const handlePlanAction = (plan: (typeof PLANS)[number]) => {
+  useEffect(() => {
+    // Auto-detect India vs Global timezone for smart currency default
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      if (tz && !tz.includes("Kolkata") && !tz.includes("Calcutta")) {
+        setCurrency("USD");
+      }
+    } catch {}
+
+    // Check if Dodo Payments live/test checkout is configured on backend
+    api
+      .getBillingConfig()
+      .then((cfg) => {
+        if (cfg && cfg.payments_enabled) {
+          setPaymentsEnabled(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const getPrice = (plan: (typeof PLANS)[number]) => {
+    if (currency === "INR") {
+      return billing === "monthly" ? plan.inrMonthly : plan.inrYearly;
+    }
+    return billing === "monthly" ? plan.usdMonthly : plan.usdYearly;
+  };
+
+  const symbol = currency === "INR" ? "₹" : "$";
+
+  const handlePlanAction = async (plan: (typeof PLANS)[number]) => {
+    setCheckoutError(null);
+
     if (!isLoggedIn) {
       window.location.href = "/signup";
       return;
@@ -94,6 +136,27 @@ export default function PricingSection({
       window.location.href = "/dashboard";
       return;
     }
+
+    // If Dodo Payments is active on the backend, redirect directly to secure hosted checkout
+    if (paymentsEnabled) {
+      setLoadingPlanId(plan.id);
+      try {
+        const res = await api.createCheckoutSession(plan.id, billing);
+        if (res.checkout_url) {
+          window.location.href = res.checkout_url;
+          return;
+        }
+        throw new Error("No checkout URL returned.");
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Could not launch checkout.";
+        setCheckoutError(msg);
+      } finally {
+        setLoadingPlanId(null);
+      }
+      return;
+    }
+
+    // Smooth fallback modal before Dodo Payments keys are added to Render
     setRequestSubmitted(false);
     setSelectedPlan(plan);
   };
@@ -110,58 +173,91 @@ export default function PricingSection({
       <div className="max-w-7xl mx-auto flex flex-col items-center">
         <div className="text-center max-w-2xl mb-10 sm:mb-14">
           <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border border-slate-200 text-blue-600 text-xs font-semibold tracking-wide shadow-2xs mb-3 sm:mb-4">
-            PRICING
+            GLOBAL PRICING
           </span>
           <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
             Simple, transparent pricing for every stage
           </h2>
           <p className="text-slate-600 text-sm sm:text-base mt-3 sm:mt-4 leading-relaxed">
-            Start free with zero credit card required. Upgrade whenever you need more cloud
-            storage, larger uploads, or unlimited HD background removal.
+            Start free with zero credit card required. Pay securely in INR (UPI/Cards) or globally
+            in USD, EUR &amp; 150+ currencies.
           </p>
 
-          {/* Monthly / Yearly Toggle */}
-          <div className="inline-flex items-center gap-1 p-1.5 mt-6 sm:mt-8 bg-white border border-slate-200 rounded-xl shadow-xs">
-            <button
-              type="button"
-              onClick={() => setBilling("monthly")}
-              className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                billing === "monthly"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setBilling("yearly")}
-              className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 ${
-                billing === "yearly"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>Yearly</span>
-              <span
-                className={`text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                  billing === "yearly"
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+          {/* Controls: Monthly/Yearly + INR/USD Currency Switcher */}
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-6 sm:mt-8">
+            <div className="inline-flex items-center gap-1 p-1.5 bg-white border border-slate-200 rounded-xl shadow-xs">
+              <button
+                type="button"
+                onClick={() => setBilling("monthly")}
+                className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  billing === "monthly"
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Save 20%
-              </span>
-            </button>
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBilling("yearly")}
+                className={`px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 ${
+                  billing === "yearly"
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <span>Yearly</span>
+                <span
+                  className={`text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                    billing === "yearly"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  }`}
+                >
+                  Save 20%
+                </span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1 p-1.5 bg-white border border-slate-200 rounded-xl shadow-xs">
+              <button
+                type="button"
+                onClick={() => setCurrency("INR")}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  currency === "INR"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                ₹ INR
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency("USD")}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  currency === "USD"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                $ USD
+              </button>
+            </div>
           </div>
+
+          {checkoutError && (
+            <div className="mt-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-4 py-2.5 rounded-xl">
+              {checkoutError}
+            </div>
+          )}
         </div>
 
         {/* 3 Perfectly Aligned Plan Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 w-full items-stretch">
           {PLANS.map((plan) => {
-            const displayPrice =
-              billing === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
+            const displayPrice = getPrice(plan);
             const isCurrent = isLoggedIn && normalizedTier === plan.id;
+            const isBusy = loadingPlanId === plan.id;
 
             return (
               <div
@@ -206,7 +302,8 @@ export default function PricingSection({
                     }`}
                   >
                     <span className="text-4xl sm:text-5xl font-extrabold tracking-tight">
-                      ₹{displayPrice}
+                      {symbol}
+                      {displayPrice}
                     </span>
                     <span
                       className={`text-sm font-medium ${
@@ -223,7 +320,8 @@ export default function PricingSection({
                         plan.highlighted ? "text-blue-300" : "text-emerald-600"
                       }`}
                     >
-                      Billed ₹{displayPrice * 12} yearly (20% off)
+                      Billed {symbol}
+                      {displayPrice * 12} yearly (20% off)
                     </p>
                   )}
 
@@ -263,18 +361,20 @@ export default function PricingSection({
                 <button
                   type="button"
                   onClick={() => handlePlanAction(plan)}
-                  disabled={isCurrent}
+                  disabled={isCurrent || isBusy}
                   className={`mt-7 sm:mt-9 w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer disabled:cursor-default ${
                     isCurrent
                       ? plan.highlighted
                         ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                         : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                       : plan.highlighted
-                      ? "bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/25"
-                      : "bg-slate-900 hover:bg-slate-800 text-white"
+                      ? "bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/25 disabled:opacity-70"
+                      : "bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-70"
                   }`}
                 >
-                  {isCurrent
+                  {isBusy
+                    ? "Opening Secure Checkout..."
+                    : isCurrent
                     ? "Current Active Plan"
                     : isLoggedIn
                     ? plan.ctaAuth
@@ -284,9 +384,15 @@ export default function PricingSection({
             );
           })}
         </div>
+
+        {/* Global Payment Methods Trust Line */}
+        <p className="mt-8 text-center text-xs text-slate-500 font-medium">
+          🔒 Secure Global Checkout • Accepts UPI, RuPay, Visa, Mastercard, Apple Pay &amp; Google
+          Pay across 150+ countries
+        </p>
       </div>
 
-      {/* Upgrade Modal */}
+      {/* Fallback Upgrade Modal (shown only when Dodo API keys are not yet configured) */}
       {selectedPlan && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
@@ -305,10 +411,10 @@ export default function PricingSection({
                   Upgrade to {selectedPlan.name} Plan
                 </h3>
                 <p className="text-sm text-slate-500 mt-1">
-                  ₹
+                  {symbol}
                   {billing === "monthly"
-                    ? `${selectedPlan.monthlyPrice} / month`
-                    : `${selectedPlan.yearlyPrice * 12} / year`}
+                    ? `${getPrice(selectedPlan)} / month`
+                    : `${getPrice(selectedPlan) * 12} / year`}
                 </p>
               </div>
               <button
@@ -327,8 +433,8 @@ export default function PricingSection({
                 <p className="font-bold">Upgrade Request Received</p>
                 <p className="text-xs leading-relaxed text-emerald-800">
                   We&apos;ve noted your upgrade request for{" "}
-                  <strong>{userEmail || "your account"}</strong>. Our team activates manual
-                  UPI/Early Access upgrades within 15 minutes. For instant activation, reach us at{" "}
+                  <strong>{userEmail || "your account"}</strong>. Our team activates early upgrades
+                  within 15 minutes. Reach us anytime at{" "}
                   <strong>support@getimageshare.com</strong>.
                 </p>
                 <button
@@ -348,8 +454,8 @@ export default function PricingSection({
                     ))}
                   </ul>
                   <p className="pt-2.5 border-t border-slate-200 text-slate-500">
-                    Online auto-billing (UPI / Card via Razorpay) is launching shortly. Request
-                    priority activation below and our team will upgrade your account immediately.
+                    Global auto-checkout (UPI, Cards, Apple Pay &amp; Google Pay via Dodo Payments)
+                    is finishing final activation. Request instant early activation below!
                   </p>
                 </div>
 

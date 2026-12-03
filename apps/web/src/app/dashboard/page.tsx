@@ -59,6 +59,16 @@ export default function DashboardPage() {
       return;
     }
 
+    // Handle return from Dodo Payments checkout
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("payment") === "success") {
+        const plan = params.get("plan") || "PRO";
+        addToast("success", `Payment confirmed! Your ${plan} plan is being activated.`);
+        window.history.replaceState({}, "", "/dashboard");
+      }
+    }
+
     api
       .getMe()
       .then((profile) => {

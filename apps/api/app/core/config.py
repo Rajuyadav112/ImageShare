@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: Optional[str] = None
     SMTP_FROM: str = "no-reply@imageshare.com"
     SMTP_FROM_NAME: str = "ImageShare"
+
+    # Dodo Payments (Global Merchant of Record — India UPI + 150+ Countries)
+    DODO_PAYMENTS_API_KEY: Optional[str] = None
+    DODO_PAYMENTS_WEBHOOK_KEY: Optional[str] = None
+    DODO_PAYMENTS_ENV: str = "test_mode"  # "test_mode" or "live_mode"
+    DODO_PRODUCT_PRO_MONTHLY: Optional[str] = None
+    DODO_PRODUCT_PRO_YEARLY: Optional[str] = None
+    DODO_PRODUCT_BUSINESS_MONTHLY: Optional[str] = None
+    DODO_PRODUCT_BUSINESS_YEARLY: Optional[str] = None
     
     class Config:
         env_file = ".env"

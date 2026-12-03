@@ -265,4 +265,35 @@ export const api = {
     }
     return await res.json();
   },
+
+  // GLOBAL BILLING (DODO PAYMENTS)
+  getBillingConfig: async () => {
+    const res = await fetch(`${API_BASE_URL}/billing/config`);
+    if (!res.ok) {
+      return { payments_enabled: false, environment: "test_mode", plans_available: {} };
+    }
+    return await res.json();
+  },
+
+  createCheckoutSession: async (plan: "PRO" | "BUSINESS", billing_cycle: "monthly" | "yearly") => {
+    const res = await fetch(`${API_BASE_URL}/billing/checkout`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ plan, billing_cycle }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Could not start checkout session");
+    }
+    return await res.json();
+  },
+
+  getBillingHistory: async () => {
+    const res = await fetch(`${API_BASE_URL}/billing/history`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to load billing history");
+    }
+    return await res.json();
+  },
 };
