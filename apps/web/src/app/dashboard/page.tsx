@@ -210,6 +210,29 @@ export default function DashboardPage() {
     }
   };
 
+  const optimizeImageForAi = async (blob: Blob, maxDim = 1400): Promise<Blob> => {
+    const bitmap = await createImageBitmap(blob);
+    const { width, height } = bitmap;
+    if (width <= maxDim && height <= maxDim) {
+      bitmap.close();
+      return blob;
+    }
+    const scale = Math.min(maxDim / width, maxDim / height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bitmap.close();
+      return blob;
+    }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return new Promise((resolve) => {
+      canvas.toBlob((out) => resolve(out || blob), "image/png");
+    });
+  };
+
   const compositeOnWhiteBackground = async (transparentBlob: Blob): Promise<Blob> => {
     const bitmap = await createImageBitmap(transparentBlob);
     const canvas = document.createElement("canvas");
@@ -233,24 +256,42 @@ export default function DashboardPage() {
   const handleRemoveBackground = async (
     imageId: string,
     imageName: string,
+    imageUrl: string,
     mode: "transparent" | "white" = "transparent"
   ) => {
     setProcessingImageId(imageId);
     setProcessingStatus("Preparing image...");
     try {
-      // 1. Fetch raw image bytes cleanly via CORS-safe authenticated endpoint
-      const sourceBlob = await api.fetchImageBlob(imageId);
+      // 1. Fetch image directly from R2 CDN first (super fast), fallback to authenticated backend proxy
+      let rawBlob: Blob;
+      try {
+        const directRes = await fetch(imageUrl, { mode: "cors" });
+        if (!directRes.ok) throw new Error("Direct fetch failed");
+        rawBlob = await directRes.blob();
+      } catch {
+        rawBlob = await api.fetchImageBlob(imageId);
+      }
 
-      // 2. Dynamically load client-side AI model in the browser (0 server RAM!)
-      setProcessingStatus("Loading AI engine...");
+      // 2. Optimize huge 4K photos down to crisp 1400px HD for 4x faster browser AI
+      const optimizedBlob = await optimizeImageForAi(rawBlob, 1400);
+
+      // 3. Dynamically load fast quantized AI model (isnet_quint8 = ~40MB, cached after 1st run)
+      setProcessingStatus("Loading fast AI...");
       const { removeBackground } = await import("@imgly/background-removal");
 
-      const transparentBlob = await removeBackground(sourceBlob, {
+      const transparentBlob = await removeBackground(optimizedBlob, {
+        model: "isnet_quint8",
+        device: "cpu",
+        rescale: true,
+        output: {
+          format: "image/png",
+          quality: 0.9,
+        },
         progress: (key: string, current: number, total: number) => {
           if (total > 0) {
             const pct = Math.min(99, Math.round((current / total) * 100));
             if (key.includes("fetch")) {
-              setProcessingStatus(`Downloading AI ${pct}%...`);
+              setProcessingStatus(`Loading AI ${pct}%...`);
             } else {
               setProcessingStatus(`Removing BG ${pct}%...`);
             }
@@ -654,38 +695,43 @@ export default function DashboardPage() {
                   {filteredImages.map((img) => (
                     <div
                       key={img.id}
-                      className="border border-slate-200 rounded-xl p-3 flex flex-col gap-3 group bg-white shadow-sm hover:shadow-md transition-shadow relative"
+                      className={`border border-slate-200 rounded-xl p-3 flex flex-col gap-3 group bg-white shadow-sm hover:shadow-md transition-shadow relative ${
+                        activeMenuId === img.id ? "z-30" : "z-0"
+                      }`}
                     >
-                      <div
-                        className="relative aspect-video rounded-lg overflow-hidden"
-                        style={{
-                          backgroundImage:
-                            "linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)",
-                          backgroundSize: "16px 16px",
-                          backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
-                        }}
-                      >
-                        <img
-                          src={img.url}
-                          className="absolute inset-0 w-full h-full object-contain cursor-zoom-in group-hover:scale-[1.02] transition-transform duration-200"
-                          alt={img.name}
-                          onClick={() => setSelectedImage(img)}
-                          title="Click to preview & get embed codes"
-                        />
+                      <div className="relative">
+                        <div
+                          className="relative aspect-video rounded-lg overflow-hidden"
+                          style={{
+                            backgroundImage:
+                              "linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)",
+                            backgroundSize: "16px 16px",
+                            backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
+                          }}
+                        >
+                          <img
+                            src={img.url}
+                            className="absolute inset-0 w-full h-full object-contain cursor-zoom-in group-hover:scale-[1.02] transition-transform duration-200"
+                            alt={img.name}
+                            onClick={() => setSelectedImage(img)}
+                            title="Click to preview & get embed codes"
+                          />
 
-                        {img.size ? (
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-slate-900/70 text-white text-[10px] font-medium backdrop-blur-sm">
-                            {formatBytes(img.size)}
-                          </span>
-                        ) : null}
+                          {img.size ? (
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-slate-900/70 text-white text-[10px] font-medium backdrop-blur-sm">
+                              {formatBytes(img.size)}
+                            </span>
+                          ) : null}
+                        </div>
 
-                        <div className="absolute top-2 right-2 z-10">
+                        {/* Floating 3-Dots Menu OUTSIDE overflow-hidden so all 5 options (including Delete) never clip */}
+                        <div className="absolute top-2 right-2 z-20">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               setActiveMenuId(activeMenuId === img.id ? null : img.id);
                             }}
-                            className="w-8 h-8 rounded-lg bg-white/95 backdrop-blur-sm shadow-md border border-slate-200/50 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer hover:scale-105"
+                            className="w-8 h-8 rounded-lg bg-white/95 backdrop-blur-sm shadow-md border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-slate-900 transition-all cursor-pointer hover:scale-105"
                             title="Image Actions"
                           >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -698,16 +744,16 @@ export default function DashboardPage() {
                           {activeMenuId === img.id && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20"
+                              className="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-40"
                             >
                               <button
                                 onClick={() => {
                                   setSelectedImage(img);
                                   setActiveMenuId(null);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium"
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
                                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                                   <circle cx="12" cy="12" r="3" />
                                 </svg>
@@ -718,9 +764,9 @@ export default function DashboardPage() {
                                 target="_blank"
                                 rel="noreferrer"
                                 onClick={() => setActiveMenuId(null)}
-                                className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
                                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                   <polyline points="15 3 21 3 21 9" />
                                   <line x1="10" y1="14" x2="21" y2="3" />
@@ -729,24 +775,24 @@ export default function DashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  handleRemoveBackground(img.id, img.name, "transparent");
+                                  handleRemoveBackground(img.id, img.name, img.url, "transparent");
                                   setActiveMenuId(null);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-blue-600 shrink-0">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="text-blue-600 shrink-0">
                                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                                 </svg>
                                 Remove BG (PNG)
                               </button>
                               <button
                                 onClick={() => {
-                                  handleRemoveBackground(img.id, img.name, "white");
+                                  handleRemoveBackground(img.id, img.name, img.url, "white");
                                   setActiveMenuId(null);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-600 shrink-0">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="text-emerald-600 shrink-0">
                                   <rect x="3" y="3" width="18" height="18" rx="3" />
                                 </svg>
                                 White BG (E-Com)
@@ -756,9 +802,9 @@ export default function DashboardPage() {
                                   handleDelete(img.id);
                                   setActiveMenuId(null);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2 cursor-pointer font-semibold border-t border-slate-100"
+                                className="w-full text-left px-3.5 py-2 text-xs text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2 cursor-pointer font-semibold border-t border-slate-100"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="shrink-0">
                                   <polyline points="3 6 5 6 21 6" />
                                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                                 </svg>
