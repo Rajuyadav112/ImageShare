@@ -183,7 +183,13 @@ export default function Analytics() {
       <section className="flex-1 p-4 sm:p-8 overflow-y-auto">
         <div className="max-w-4xl w-full mx-auto flex flex-col gap-8">
           <div className="flex items-start gap-4">
-            <div className="text-4xl">📊</div>
+            <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-1">Usage Analytics</h1>
               <p className="text-slate-600 font-normal">

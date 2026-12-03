@@ -134,7 +134,13 @@ export default function AdminDashboard() {
   if (isAdmin === false) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-4 text-center p-4">
-        <div className="text-4xl">⚠️</div>
+        <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
         <h1 className="text-xl font-bold text-slate-900">Access Denied</h1>
         <p className="text-slate-500">You do not have administrative permissions. Redirecting you home...</p>
       </div>
@@ -224,7 +230,11 @@ export default function AdminDashboard() {
           
           {/* Welcome Header */}
           <div className="flex items-start gap-4">
-            <div className="text-4xl">👑</div>
+            <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-1">Superadmin Control Center</h1>
               <p className="text-slate-600">As the software owner, manage user quotas, subscription tiers, and ban active sessions.</p>

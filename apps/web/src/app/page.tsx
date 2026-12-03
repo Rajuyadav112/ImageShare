@@ -55,7 +55,9 @@ const FEATURES = [
     desc: "Convert raw product shots and portraits into crisp transparent PNG cutouts inside your dashboard — zero watermarks, zero Photoshop.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
       </svg>
     ),
   },
@@ -399,7 +401,7 @@ export default function LandingPage() {
                           : "bg-white/95 text-slate-700 border border-slate-200"
                       }`}
                     >
-                      {demoRemovedBg ? "✨ Transparent PNG Ready!" : "Original Uploaded Photo"}
+                      {demoRemovedBg ? "Transparent PNG Ready" : "Original Uploaded Photo"}
                     </span>
                     <span className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-mono bg-white/90 text-slate-600 border border-slate-200">
                       {demoRemovedBg ? "214 KB" : "486 KB"}

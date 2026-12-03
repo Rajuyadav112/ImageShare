@@ -432,7 +432,11 @@ export default function DashboardPage() {
       {connectionError && (
         <div className="bg-red-50 border-b border-red-200 px-4 py-3 text-red-800 text-xs sm:text-sm font-medium flex items-center justify-between gap-2 shrink-0 z-30">
           <div className="flex items-center gap-2">
-            <span className="text-base sm:text-lg">⚠️</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-red-600 shrink-0">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
             <span>{connectionError}</span>
           </div>
           <button
@@ -531,13 +535,21 @@ export default function DashboardPage() {
                       href="/pricing"
                       className="w-full text-left px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 font-medium transition-colors flex items-center gap-2"
                     >
-                      ⚡ Plans &amp; Upgrade
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                        <line x1="2" y1="10" x2="22" y2="10" />
+                      </svg>
+                      Plans &amp; Upgrade
                     </a>
                     <a
                       href="/"
                       className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium transition-colors flex items-center gap-2"
                     >
-                      🏠 View Landing Page
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        <polyline points="9 22 9 12 15 12 15 22" />
+                      </svg>
+                      View Landing Page
                     </a>
                     <button
                       onClick={handleLogout}
@@ -581,27 +593,28 @@ export default function DashboardPage() {
         <section className="flex-1 p-4 sm:p-8 overflow-y-auto">
           <div className="max-w-5xl w-full mx-auto flex flex-col gap-6 sm:gap-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="text-3xl sm:text-4xl">🚀</div>
-                <div>
-                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mb-1">
-                    Hey {userName}, welcome to ImageShare!
-                  </h1>
-                  <p className="text-sm text-slate-600">
-                    Upload images, drag &amp; drop, or press{" "}
-                    <kbd className="px-1.5 py-0.5 bg-slate-200 rounded text-[11px] font-mono">
-                      Ctrl+V
-                    </kbd>{" "}
-                    to paste directly from clipboard.
-                  </p>
-                </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mb-1">
+                  Hey {userName}, welcome to ImageShare
+                </h1>
+                <p className="text-sm text-slate-600">
+                  Upload images, drag &amp; drop, or press{" "}
+                  <kbd className="px-1.5 py-0.5 bg-slate-200 rounded text-[11px] font-mono">
+                    Ctrl+V
+                  </kbd>{" "}
+                  to paste directly from clipboard.
+                </p>
               </div>
               {userTier === "FREE" && (
                 <a
                   href="/pricing"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all shrink-0"
                 >
-                  ⚡ Upgrade to Pro (₹499/mo)
+                  <span>Upgrade to Pro (₹499/mo)</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
                 </a>
               )}
             </div>
@@ -790,8 +803,12 @@ export default function DashboardPage() {
                                 }}
                                 className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
                               >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="text-blue-600 shrink-0">
-                                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-blue-600 shrink-0">
+                                  <circle cx="6" cy="6" r="3" />
+                                  <circle cx="6" cy="18" r="3" />
+                                  <line x1="20" y1="4" x2="8.12" y2="15.88" />
+                                  <line x1="14.47" y1="14.48" x2="20" y2="20" />
+                                  <line x1="8.12" y1="8.12" x2="12" y2="12" />
                                 </svg>
                                 Remove BG (PNG)
                               </button>
@@ -850,10 +867,9 @@ export default function DashboardPage() {
 
                       {processingImageId === img.id && (
                         <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-sm rounded-xl z-20 flex flex-col items-center justify-center text-white gap-2 p-4">
-                          <div className="relative w-10 h-10 flex items-center justify-center">
-                            <div className="absolute w-full h-full rounded-full border-4 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent animate-spin" />
-                            <div className="absolute w-full h-full rounded-full border-4 border-slate-500/30" />
-                            <span className="text-xs">✨</span>
+                          <div className="relative w-9 h-9 flex items-center justify-center">
+                            <div className="absolute w-full h-full rounded-full border-3 border-slate-400/30" />
+                            <div className="absolute w-full h-full rounded-full border-3 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent animate-spin" />
                           </div>
                           <span className="text-xs font-semibold tracking-wider uppercase animate-pulse text-center">
                             {processingStatus}
