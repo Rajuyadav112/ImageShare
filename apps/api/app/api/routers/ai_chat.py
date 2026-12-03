@@ -7,6 +7,7 @@ from app.services.storage_service import StorageService
 from app.services.image_processing import ImageProcessingService
 from app.api.dependencies import get_current_user
 from app.models.user import User
+from app.core.rate_limit import enforce_rate_limit
 
 router = APIRouter(tags=["AI Chat"])
 
@@ -26,6 +27,13 @@ async def send_instruction(
     current_user: User = Depends(get_current_user),
     ai_service: AIChatService = Depends(get_ai_chat_service),
 ):
+    enforce_rate_limit(
+        request,
+        scope="ai_chat",
+        limit=10,
+        window_seconds=600,
+        identity=f"user:{current_user.id}",
+    )
     host = request.headers.get("host", "localhost:8000")
     scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
     base_url = f"{scheme}://{host}"

@@ -9,6 +9,7 @@ from app.models.user import User
 from app.api.dependencies import get_current_user
 from app.core.exceptions import AuraException
 from app.core.config import settings
+from app.core.rate_limit import enforce_rate_limit, rate_limit_dependency
 import os
 import uuid
 import secrets
@@ -42,6 +43,17 @@ def get_presigned_url(
     current_user: User = Depends(get_current_user),
     storage: StorageService = Depends(get_storage_service),
 ):
+    # Tier-aware upload rate limit per user (10-minute sliding window)
+    tier = (current_user.tier or "FREE").upper()
+    upload_limit = 300 if (current_user.is_superadmin or tier == "BUSINESS") else (100 if tier == "PRO" else 15)
+    enforce_rate_limit(
+        request,
+        scope="images_presign",
+        limit=upload_limit,
+        window_seconds=600,
+        identity=f"user:{current_user.id}",
+    )
+
     # Enforce total storage quota before issuing upload URL
     storage_limit = get_user_storage_limit(current_user)
     if (current_user.storage_used + payload.size) > storage_limit:
@@ -176,7 +188,11 @@ def get_my_images(
     ]
 
 
-@router.get("/public/{image_id}", response_model=ImageResponse)
+@router.get(
+    "/public/{image_id}",
+    response_model=ImageResponse,
+    dependencies=[Depends(rate_limit_dependency("images_public", limit=60, window_seconds=60))],
+)
 def get_public_image(
     image_id: str,
     session: Session = Depends(get_session),
@@ -197,11 +213,19 @@ def get_public_image(
 @router.get("/{image_id}/raw")
 def get_raw_image_bytes(
     image_id: str,
+    request: Request,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
     storage: StorageService = Depends(get_storage_service),
 ):
     """Lightweight CORS-safe image proxy so browser-side AI can read any user image cleanly."""
+    enforce_rate_limit(
+        request,
+        scope="images_raw_proxy",
+        limit=30,
+        window_seconds=300,
+        identity=f"user:{current_user.id}",
+    )
     image = session.get(Image, image_id)
     if not image:
         raise AuraException("Image not found", status.HTTP_404_NOT_FOUND)
@@ -256,6 +280,13 @@ def remove_image_background(
     current_user: User = Depends(get_current_user),
     storage: StorageService = Depends(get_storage_service),
 ):
+    enforce_rate_limit(
+        request,
+        scope="images_remove_bg",
+        limit=5,
+        window_seconds=600,
+        identity=f"user:{current_user.id}",
+    )
     image = session.get(Image, image_id)
     if not image:
         raise AuraException("Image not found", status.HTTP_404_NOT_FOUND)

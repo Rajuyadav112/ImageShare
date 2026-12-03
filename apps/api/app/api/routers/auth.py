@@ -7,6 +7,7 @@ from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.services.email_service import EmailService
 from app.core.security import create_access_token, create_refresh_token
+from app.core.rate_limit import rate_limit_dependency
 
 router = APIRouter(tags=["Authentication"])
 email_service = EmailService()
@@ -14,7 +15,12 @@ email_service = EmailService()
 def get_auth_service(session: Session = Depends(get_session)) -> AuthService:
     return AuthService(session=session)
 
-@router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/signup",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_dependency("auth_signup", limit=5, window_seconds=3600))],
+)
 def signup(
     user_in: UserCreate, 
     background_tasks: BackgroundTasks,
@@ -24,11 +30,19 @@ def signup(
     background_tasks.add_task(email_service.send_welcome_email, user.email, user.name or user.email)
     return user
 
-@router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    dependencies=[Depends(rate_limit_dependency("auth_login", limit=10, window_seconds=300))],
+)
 def login(user_in: UserLogin, auth_service: AuthService = Depends(get_auth_service)):
     return auth_service.authenticate_user(user_in)
 
-@router.post("/google-sync", response_model=Token)
+@router.post(
+    "/google-sync",
+    response_model=Token,
+    dependencies=[Depends(rate_limit_dependency("auth_google_sync", limit=15, window_seconds=300))],
+)
 def google_sync(
     sync_in: GoogleSyncRequest,
     background_tasks: BackgroundTasks,

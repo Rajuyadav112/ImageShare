@@ -6,6 +6,7 @@ import os
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.exceptions import AuraException, aura_exception_handler, global_exception_handler
+from app.core.rate_limit import GlobalRateLimitMiddleware
 from app.db.database import init_db
 from app.api.routers import auth, images, ai_chat, analytics, admin
 
@@ -31,6 +32,7 @@ cors_kwargs = {
 if settings.ENVIRONMENT.lower() != "production":
     cors_kwargs["allow_origin_regex"] = r"https?://.*"
 
+app.add_middleware(GlobalRateLimitMiddleware, limit=120, window_seconds=60)
 app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Mount static files to serve local fallback uploads
