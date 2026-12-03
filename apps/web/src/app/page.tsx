@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     q: "What image formats and file sizes are supported?",
-    a: "ImageShare supports JPEG, PNG, WEBP, and GIF formats. Free accounts support up to 10 MB per image (100 MB total), Pro supports 50 MB per image (10 GB total), and Business supports 100 MB per image (100 GB total).",
+    a: "ImageShare supports JPEG, PNG, WEBP, and GIF formats. Free accounts support up to 10 MB per image (100 MB total), Pro supports 25 MB per image (1 GB total), and Business supports 50 MB per image (5 GB total).",
   },
   {
     q: "How does the 1-Click AI Background Remover work?",
@@ -31,7 +31,7 @@ const FAQS = [
   },
   {
     q: "What is included in Free (₹0), Pro (₹499/mo), and Business (₹999/mo)?",
-    a: "Free (₹0) includes 100 MB storage and 5 daily AI background removals. Pro (₹499/mo) unlocks 10 GB storage, 50 MB uploads, and unlimited HD AI background removals. Business (₹999/mo) scales up to 100 GB storage, 100 MB files, Developer API early access, and dedicated support.",
+    a: "Free (₹0) includes 100 MB storage and 5 daily AI background removals. Pro (₹499/mo or $9/mo) unlocks 1 GB storage, 25 MB uploads, and unlimited HD AI background removals. Business (₹999/mo or $19/mo) scales up to 5 GB storage, 50 MB files, Developer API early access, and dedicated support.",
   },
   {
     q: "Can I delete my images or cancel a plan anytime?",
@@ -617,7 +617,7 @@ export default function LandingPage() {
                 title: "One Central Hub Instead of 3 Paid Tools",
                 points: [
                   "Replace separate image hosts and paid background-removal apps",
-                  "Scale up to 100 GB storage and 100 MB files on the Business plan",
+                  "Scale up to 5 GB cloud storage and 50 MB files on the Business plan",
                   "Flat transparent INR pricing with zero surprise bandwidth bills",
                 ],
               },

@@ -93,7 +93,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
       },
       {
         q: "What file formats are supported for Image to URL conversion?",
-        a: "You can convert JPEG, PNG, WEBP, and GIF images up to 10 MB on the Free plan, 50 MB on Pro, and 100 MB on Business.",
+        a: "You can convert JPEG, PNG, WEBP, and GIF images up to 10 MB on the Free plan, 25 MB on Pro, and 50 MB on Business.",
       },
     ],
   },
@@ -160,7 +160,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
     faqs: [
       {
         q: "Is the AI background remover really free without watermarks?",
-        a: "Yes! Our Free plan includes watermark-free transparent PNG background removals, and our Pro plan (₹499/mo) unlocks unlimited HD removals with 10 GB cloud storage.",
+        a: "Yes! Our Free plan includes watermark-free transparent PNG background removals, and our Pro plan (₹499/mo) unlocks unlimited HD removals with 1 GB cloud storage.",
       },
       {
         q: "Does background removal work on mobile phones?",
@@ -251,7 +251,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
       },
       {
         q: "Which plan is best for active e-commerce sellers?",
-        a: "Start free with 100 MB storage, then upgrade to Pro (₹499/mo for 10 GB & unlimited HD removals) or Business (₹999/mo for 100 GB) as your catalog grows.",
+        a: "Start free with 100 MB storage, then upgrade to Pro (₹499/mo for 1 GB & unlimited HD removals) or Business (₹999/mo for 5 GB) as your catalog grows.",
       },
     ],
   },
@@ -305,8 +305,8 @@ export const SEO_TOOLS: SeoToolConfig[] = [
         desc: "Hosted on high-speed Cloudflare R2 cloud storage so marketplace crawlers can fetch your images reliably.",
       },
       {
-        title: "Up to 100 GB Storage Available",
-        desc: "Scale seamlessly from Free (100 MB) to Pro (10 GB at ₹499/mo) or Business (100 GB at ₹999/mo).",
+        title: "Up to 5 GB High-Speed Storage",
+        desc: "Scale seamlessly from Free (100 MB) to Pro (1 GB at ₹499/mo) or Business (5 GB at ₹999/mo).",
       },
     ],
     useCases: [
@@ -330,7 +330,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
       },
       {
         q: "How many images can I host?",
-        a: "Free accounts include 100 MB storage, Pro (₹499/mo) includes 10 GB (thousands of product photos), and Business (₹999/mo) includes 100 GB.",
+        a: "Free accounts include 100 MB storage, Pro (₹499/mo) includes 1 GB (thousands of product photos), and Business (₹999/mo) includes 5 GB.",
       },
     ],
   },

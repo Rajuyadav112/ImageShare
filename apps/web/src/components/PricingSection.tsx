@@ -47,8 +47,8 @@ const PLANS = [
     ctaGuest: "Get Started with Pro",
     ctaAuth: "Upgrade to Pro",
     features: [
-      "10 GB High-Speed Cloud Storage",
-      "Up to 50 MB per image upload",
+      "1 GB High-Speed Cloud Storage",
+      "Up to 25 MB per image upload",
       "Unlimited HD AI Background Removal",
       "1-Click Pure White BG (E-Commerce)",
       "Multi-File Drag & Drop + CSV Export",
@@ -69,8 +69,8 @@ const PLANS = [
     ctaGuest: "Get Started with Business",
     ctaAuth: "Upgrade to Business",
     features: [
-      "100 GB High-Speed Cloud Storage",
-      "Up to 100 MB per image upload",
+      "5 GB High-Speed Cloud Storage",
+      "Up to 50 MB per image upload",
       "Unlimited HD AI Background Removal & Priority Queue",
       "Developer API Access (Early Access)",
       "Bulk E-commerce Workflow & CSV Exports",

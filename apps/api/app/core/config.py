@@ -44,11 +44,11 @@ class Settings(BaseSettings):
     # Upload & Storage Limits
     MAX_UPLOAD_SIZE_ANONYMOUS: int = 10 * 1024 * 1024 # 10MB
     MAX_UPLOAD_SIZE_FREE: int = 10 * 1024 * 1024 # 10MB per image (Free)
-    MAX_UPLOAD_SIZE_PRO: int = 50 * 1024 * 1024 # 50MB per image (Pro - Rs 499)
-    MAX_UPLOAD_SIZE_BUSINESS: int = 100 * 1024 * 1024 # 100MB per image (Business - Rs 999)
+    MAX_UPLOAD_SIZE_PRO: int = 25 * 1024 * 1024 # 25MB per image (Pro - Rs 499 / $9)
+    MAX_UPLOAD_SIZE_BUSINESS: int = 50 * 1024 * 1024 # 50MB per image (Business - Rs 999 / $19)
     FREE_STORAGE_LIMIT_BYTES: int = 100 * 1024 * 1024 # 100MB total
-    PRO_STORAGE_LIMIT_BYTES: int = 10 * 1024 * 1024 * 1024 # 10GB total
-    BUSINESS_STORAGE_LIMIT_BYTES: int = 100 * 1024 * 1024 * 1024 # 100GB total
+    PRO_STORAGE_LIMIT_BYTES: int = 1 * 1024 * 1024 * 1024 # 1GB total
+    BUSINESS_STORAGE_LIMIT_BYTES: int = 5 * 1024 * 1024 * 1024 # 5GB total
     
     # OpenAI Settings
     OPENAI_API_KEY: str = "sk-placeholder"

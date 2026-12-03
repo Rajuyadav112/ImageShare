@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Pricing Plans — Free (₹0), Pro (₹499/mo) & Business (₹999/mo)",
   description:
-    "Compare ImageShare cloud image hosting and AI background removal plans. Start free with 100 MB storage or upgrade to Pro (10 GB, ₹499/mo) or Business (100 GB, ₹999/mo).",
+    "Compare ImageShare cloud image hosting and AI background removal plans. Start free with 100 MB storage or upgrade to Pro (1 GB, ₹499/mo) or Business (5 GB, ₹999/mo).",
   alternates: { canonical: `${SITE_URL}/pricing` },
   openGraph: {
     title: "ImageShare Pricing — Free, Pro (₹499/mo) & Business (₹999/mo)",
