@@ -210,7 +210,31 @@ export default function DashboardPage() {
     }
   };
 
-  const handleRemoveBackground = async (imageId: string, imageName: string) => {
+  const compositeOnWhiteBackground = async (transparentBlob: Blob): Promise<Blob> => {
+    const bitmap = await createImageBitmap(transparentBlob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas context unavailable");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Failed to render white background"))),
+        "image/jpeg",
+        0.95
+      );
+    });
+  };
+
+  const handleRemoveBackground = async (
+    imageId: string,
+    imageName: string,
+    mode: "transparent" | "white" = "transparent"
+  ) => {
     setProcessingImageId(imageId);
     setProcessingStatus("Preparing image...");
     try {
@@ -221,7 +245,7 @@ export default function DashboardPage() {
       setProcessingStatus("Loading AI engine...");
       const { removeBackground } = await import("@imgly/background-removal");
 
-      const resultBlob = await removeBackground(sourceBlob, {
+      const transparentBlob = await removeBackground(sourceBlob, {
         progress: (key: string, current: number, total: number) => {
           if (total > 0) {
             const pct = Math.min(99, Math.round((current / total) * 100));
@@ -234,24 +258,38 @@ export default function DashboardPage() {
         },
       });
 
-      // 3. Upload transparent PNG directly to Cloudflare R2 & save in Supabase
-      setProcessingStatus("Saving to Cloud...");
       const baseName = imageName.replace(/\.[^.]+$/, "") || imageId;
-      const transparentFile = new File([resultBlob], `${baseName}_nobg.png`, {
-        type: "image/png",
-      });
+      let finalBlob: Blob = transparentBlob;
+      let finalFilename = `${baseName}_nobg.png`;
+      let finalMime = "image/png";
 
-      const data = await api.uploadImage(transparentFile, { isBgRemoved: true });
+      if (mode === "white") {
+        setProcessingStatus("Applying White BG...");
+        finalBlob = await compositeOnWhiteBackground(transparentBlob);
+        finalFilename = `${baseName}_whitebg.jpg`;
+        finalMime = "image/jpeg";
+      }
+
+      // 3. Upload directly to Cloudflare R2 & save in Supabase
+      setProcessingStatus("Saving to Cloud...");
+      const finalFile = new File([finalBlob], finalFilename, { type: finalMime });
+
+      const data = await api.uploadImage(finalFile, { isBgRemoved: true });
       const newImg: UploadedImage = {
         id: data.id,
         url: data.url,
-        name: `${baseName}_nobg.png`,
+        name: finalFilename,
         size: data.size,
         mimeType: data.mime_type,
         createdAt: data.created_at,
       };
       setUploadedImages((prev) => [newImg, ...prev]);
-      addToast("success", "Background removed! Transparent PNG saved to cloud.");
+      addToast(
+        "success",
+        mode === "white"
+          ? "Pure White BG product photo saved to cloud!"
+          : "Background removed! Transparent PNG saved to cloud."
+      );
     } catch (error: unknown) {
       console.error(error);
       const msg = error instanceof Error ? error.message : "Failed to remove background";
@@ -260,6 +298,52 @@ export default function DashboardPage() {
       setProcessingImageId(null);
       setProcessingStatus("Removing BG...");
     }
+  };
+
+  const handleExportCsv = () => {
+    if (filteredImages.length === 0) {
+      addToast("info", "No images available to export.");
+      return;
+    }
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://getimageshare.com";
+    const escapeCell = (val: string | number | undefined) => {
+      const str = String(val ?? "");
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      "Image ID",
+      "Filename",
+      "Direct Image URL",
+      "Share Page URL",
+      "MIME Type",
+      "Size (Bytes)",
+      "Uploaded At",
+    ];
+    const rows = filteredImages.map((img) =>
+      [
+        escapeCell(img.id),
+        escapeCell(img.name),
+        escapeCell(img.url),
+        escapeCell(`${origin}/v/${img.id}`),
+        escapeCell(img.mimeType || ""),
+        escapeCell(img.size ?? ""),
+        escapeCell(img.createdAt || ""),
+      ].join(",")
+    );
+
+    const csvContent = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `imageshare-urls-${dateStamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addToast("success", `Exported ${filteredImages.length} image URLs to CSV!`);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -534,13 +618,28 @@ export default function DashboardPage() {
                   </span>
                 </h2>
                 {uploadedImages.length > 0 && (
-                  <input
-                    type="text"
-                    value={gallerySearch}
-                    onChange={(e) => setGallerySearch(e.target.value)}
-                    placeholder="Search by filename or ID..."
-                    className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <input
+                      type="text"
+                      value={gallerySearch}
+                      onChange={(e) => setGallerySearch(e.target.value)}
+                      placeholder="Search by filename or ID..."
+                      className="w-full sm:w-56 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                      title="Export all live image URLs for Excel, Amazon, Flipkart & Meesho"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                      </svg>
+                      Export CSV
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -599,7 +698,7 @@ export default function DashboardPage() {
                           {activeMenuId === img.id && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 mt-1 w-40 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20"
+                              className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20"
                             >
                               <button
                                 onClick={() => {
@@ -630,15 +729,27 @@ export default function DashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  handleRemoveBackground(img.id, img.name);
+                                  handleRemoveBackground(img.id, img.name, "transparent");
                                   setActiveMenuId(null);
                                 }}
                                 className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-blue-600">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-blue-600 shrink-0">
                                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                                 </svg>
-                                Remove BG (AI)
+                                Remove BG (PNG)
+                              </button>
+                              <button
+                                onClick={() => {
+                                  handleRemoveBackground(img.id, img.name, "white");
+                                  setActiveMenuId(null);
+                                }}
+                                className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                              >
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-600 shrink-0">
+                                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                                </svg>
+                                White BG (E-Com)
                               </button>
                               <button
                                 onClick={() => {
