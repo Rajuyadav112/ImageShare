@@ -148,8 +148,25 @@ export default function LandingPage() {
     ? "https://i.getimageshare.com/sneaker_nobg.png"
     : "https://i.getimageshare.com/sneaker-hd.jpg";
 
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-white text-slate-900 flex flex-col scroll-smooth antialiased">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* STICKY RESPONSIVE NAVBAR */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto h-16 px-4 sm:px-8 lg:px-12 flex items-center justify-between gap-3">
@@ -782,7 +799,7 @@ export default function LandingPage() {
 
       {/* CLEAN FOOTER */}
       <footer className="bg-slate-950 text-slate-400 pt-14 pb-10 px-5 sm:px-8 lg:px-12 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-12 pb-10 border-b border-slate-800/80">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-8 sm:gap-10 pb-10 border-b border-slate-800/80">
           <div className="col-span-2 flex flex-col gap-4">
             <BrandLogo size="sm" showText darkText={false} />
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">
@@ -797,6 +814,22 @@ export default function LandingPage() {
                 Go to Dashboard →
               </button>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-sm">
+            <h4 className="text-white font-semibold mb-1">Free Tools</h4>
+            <a href="/tools/image-to-url" className="hover:text-white transition-colors">
+              Image to URL
+            </a>
+            <a href="/tools/remove-background" className="hover:text-white transition-colors">
+              AI BG Remover
+            </a>
+            <a href="/tools/white-background-maker" className="hover:text-white transition-colors">
+              White BG Maker
+            </a>
+            <a href="/tools/bulk-image-urls-csv" className="hover:text-white transition-colors">
+              Bulk URLs to CSV
+            </a>
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">

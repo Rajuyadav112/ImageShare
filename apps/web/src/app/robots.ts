@@ -1,14 +1,16 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/pricing", "/privacy", "/terms", "/refund", "/contact", "/v/"],
+        allow: ["/", "/pricing", "/tools/", "/privacy", "/terms", "/refund", "/contact", "/v/"],
         disallow: ["/dashboard", "/admin", "/analytics", "/auth/"],
       },
     ],
-    sitemap: "https://getimageshare.com/sitemap.xml",
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

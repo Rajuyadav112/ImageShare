@@ -1,5 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import BrandLogo from "@/components/BrandLogo";
+import { SITE_URL } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Contact & Support",
+  description:
+    "Get in touch with the ImageShare team for plan upgrades, custom domains, bulk e-commerce onboarding, or technical support.",
+  alternates: { canonical: `${SITE_URL}/contact` },
+};
 
 export default function ContactPage() {
   return (

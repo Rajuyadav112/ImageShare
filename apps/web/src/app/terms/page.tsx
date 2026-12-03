@@ -1,5 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import BrandLogo from "@/components/BrandLogo";
+import { SITE_URL } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description:
+    "Review the ImageShare Terms of Service covering acceptable use, storage quotas, subscriptions, and cloud image hosting guidelines.",
+  alternates: { canonical: `${SITE_URL}/terms` },
+};
 
 export default function TermsPage() {
   return (

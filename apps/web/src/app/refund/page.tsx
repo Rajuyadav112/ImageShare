@@ -1,5 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import BrandLogo from "@/components/BrandLogo";
+import { SITE_URL } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Cancellation & Refund Policy",
+  description:
+    "Understand ImageShare subscription cancellation terms, refund eligibility, and processing timelines for Pro and Business plans.",
+  alternates: { canonical: `${SITE_URL}/refund` },
+};
 
 export default function RefundPolicyPage() {
   return (

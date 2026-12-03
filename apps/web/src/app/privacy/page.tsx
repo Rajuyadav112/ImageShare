@@ -1,5 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import BrandLogo from "@/components/BrandLogo";
+import { SITE_URL } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "Read the ImageShare Privacy Policy explaining how we handle account details, hosted images, data ownership, and security on getimageshare.com.",
+  alternates: { canonical: `${SITE_URL}/privacy` },
+};
 
 export default function PrivacyPolicyPage() {
   return (

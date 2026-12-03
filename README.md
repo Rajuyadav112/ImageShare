@@ -1,6 +1,13 @@
 # ImageShare 🚀
 
-ImageShare is a premium, full-stack image management and AI processing platform. It allows users to instantly upload any image and get a live, public, and embeddable URL to share or use anywhere on the web. It also features free, server-side AI-powered background removal and an interactive Media AI Copilot.
+**Live Website:** [https://www.getimageshare.com](https://www.getimageshare.com)
+
+ImageShare is a full-stack cloud image hosting, direct URL generator, and 1-click AI background removal platform built for e-commerce sellers, developers, and creators.
+
+- [Free Image to URL Converter](https://www.getimageshare.com/tools/image-to-url)
+- [Free AI Background Remover (No Watermark)](https://www.getimageshare.com/tools/remove-background)
+- [White Background Maker for Amazon, Flipkart & Meesho](https://www.getimageshare.com/tools/white-background-maker)
+- [Bulk Image URLs to Excel CSV Exporter](https://www.getimageshare.com/tools/bulk-image-urls-csv)
 
 ---
 
