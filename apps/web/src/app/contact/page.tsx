@@ -34,10 +34,10 @@ export default function ContactPage() {
             <h2 className="text-base font-bold text-slate-900">Email Support</h2>
             <p className="text-xs text-slate-500">Typical response time: under 12 hours</p>
             <a
-              href="mailto:support@getimageshare.com"
+              href="mailto:supportgetimageshare@gmail.com"
               className="text-blue-600 font-semibold text-sm mt-1 hover:underline"
             >
-              support@getimageshare.com
+              supportgetimageshare@gmail.com
             </a>
           </div>
 

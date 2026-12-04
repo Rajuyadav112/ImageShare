@@ -295,11 +295,66 @@ export const api = {
     return await res.json();
   },
 
-  // GLOBAL BILLING (DODO PAYMENTS)
+  adminGetUpgradeRequests: async () => {
+    const res = await fetch(`${API_BASE_URL}/admin/upgrade-requests`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to fetch upgrade requests");
+    }
+    return await res.json();
+  },
+
+  adminApproveUpgradeRequest: async (requestId: string) => {
+    const res = await fetch(
+      `${API_BASE_URL}/admin/upgrade-requests/${encodeURIComponent(requestId)}/approve`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+      }
+    );
+    if (!res.ok) {
+      await handleApiError(res, "Failed to approve upgrade request");
+    }
+    return await res.json();
+  },
+
+  adminDismissUpgradeRequest: async (requestId: string) => {
+    const res = await fetch(
+      `${API_BASE_URL}/admin/upgrade-requests/${encodeURIComponent(requestId)}/dismiss`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+      }
+    );
+    if (!res.ok) {
+      await handleApiError(res, "Failed to dismiss upgrade request");
+    }
+    return await res.json();
+  },
+
+  // GLOBAL BILLING (DODO PAYMENTS + MANUAL UPGRADE REQUESTS)
   getBillingConfig: async () => {
     const res = await fetch(`${API_BASE_URL}/billing/config`);
     if (!res.ok) {
       return { payments_enabled: false, environment: "test_mode", plans_available: {} };
+    }
+    return await res.json();
+  },
+
+  submitUpgradeRequest: async (
+    plan: "PRO" | "BUSINESS",
+    billing_cycle: "monthly" | "yearly",
+    currency: "INR" | "USD",
+    contact_note?: string
+  ) => {
+    const res = await fetch(`${API_BASE_URL}/billing/upgrade-request`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ plan, billing_cycle, currency, contact_note }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Could not submit upgrade request");
     }
     return await res.json();
   },

@@ -12,18 +12,35 @@ type UserRecord = {
   storage_used: number;
   is_active: boolean;
   is_superadmin: boolean;
+  created_at?: string | null;
 };
 
 type StatsRecord = {
   total_users: number;
   total_images: number;
   total_storage_bytes: number;
+  pending_upgrade_requests?: number;
+};
+
+type UpgradeRequestRecord = {
+  id: string;
+  user_id: string;
+  user_email: string;
+  user_name: string | null;
+  requested_plan: string;
+  billing_cycle: string;
+  currency: string;
+  contact_note: string | null;
+  status: string;
+  created_at: string;
 };
 
 export default function AdminDashboard() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [stats, setStats] = useState<StatsRecord | null>(null);
+  const [upgradeRequests, setUpgradeRequests] = useState<UpgradeRequestRecord[]>([]);
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -75,16 +92,59 @@ export default function AdminDashboard() {
   const loadAdminData = async () => {
     setLoading(true);
     try {
-      const [usersData, statsData] = await Promise.all([
+      const [usersData, statsData, requestsData] = await Promise.all([
         api.adminGetUsers(),
-        api.adminGetStats()
+        api.adminGetStats(),
+        api.adminGetUpgradeRequests().catch(() => []),
       ]);
       setUsers(usersData);
       setStats(statsData);
+      setUpgradeRequests(requestsData);
     } catch (e) {
       alert("Failed to load admin dashboard data.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleApproveRequest = async (req: UpgradeRequestRecord) => {
+    setBusyRequestId(req.id);
+    try {
+      const res = await api.adminApproveUpgradeRequest(req.id);
+      setUpgradeRequests((prev) =>
+        prev.map((r) => (r.id === req.id ? { ...r, status: "approved" } : r))
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === req.user_id ? { ...u, tier: res.new_tier } : u))
+      );
+      setStats((prev) =>
+        prev
+          ? { ...prev, pending_upgrade_requests: Math.max((prev.pending_upgrade_requests || 1) - 1, 0) }
+          : prev
+      );
+    } catch (err: any) {
+      alert(err.message || "Failed to approve upgrade request.");
+    } finally {
+      setBusyRequestId(null);
+    }
+  };
+
+  const handleDismissRequest = async (req: UpgradeRequestRecord) => {
+    setBusyRequestId(req.id);
+    try {
+      await api.adminDismissUpgradeRequest(req.id);
+      setUpgradeRequests((prev) =>
+        prev.map((r) => (r.id === req.id ? { ...r, status: "dismissed" } : r))
+      );
+      setStats((prev) =>
+        prev
+          ? { ...prev, pending_upgrade_requests: Math.max((prev.pending_upgrade_requests || 1) - 1, 0) }
+          : prev
+      );
+    } catch (err: any) {
+      alert(err.message || "Failed to dismiss upgrade request.");
+    } finally {
+      setBusyRequestId(null);
     }
   };
 
@@ -242,7 +302,7 @@ export default function AdminDashboard() {
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="saas-panel p-6 bg-white border border-slate-200 shadow-sm rounded-xl flex flex-col">
               <h3 className="text-slate-500 text-sm font-medium">Total Platform Users</h3>
               <p className="text-3xl font-bold text-slate-900 mt-2">{stats ? stats.total_users : "..."}</p>
@@ -259,6 +319,113 @@ export default function AdminDashboard() {
                 {stats ? formatBytes(stats.total_storage_bytes) : "..."}
               </p>
             </div>
+
+            <div className="saas-panel p-6 bg-white border border-slate-200 shadow-sm rounded-xl flex flex-col">
+              <h3 className="text-slate-500 text-sm font-medium">Pending Upgrade Requests</h3>
+              <p className="text-3xl font-bold text-blue-600 mt-2">
+                {stats ? stats.pending_upgrade_requests ?? 0 : "..."}
+              </p>
+            </div>
+          </div>
+
+          {/* Upgrade Requests Inbox */}
+          <div className="saas-panel bg-white border border-slate-200 shadow-sm rounded-xl p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-800">Plan Upgrade Requests</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Users who clicked Request Upgrade on Pricing appear here immediately. Approve in 1 click.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAdminData}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Refresh
+              </button>
+            </div>
+
+            {upgradeRequests.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-lg py-6 px-4 text-center text-xs text-slate-400">
+                No upgrade requests yet. When a user requests Pro or Business, it will appear here and trigger an email alert to supportgetimageshare@gmail.com.
+              </div>
+            ) : (
+              <div className="overflow-x-auto w-full border border-slate-100 rounded-lg">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+                      <th className="px-4 py-3">User</th>
+                      <th className="px-4 py-3">Plan</th>
+                      <th className="px-4 py-3">Contact / Note</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {upgradeRequests.map((req) => (
+                      <tr key={req.id} className="hover:bg-slate-50/50">
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-slate-800">{req.user_name || "User"}</span>
+                            <span className="text-slate-500">{req.user_email}</span>
+                            <span className="text-[10px] text-slate-400 mt-0.5">
+                              {new Date(req.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-800">
+                          {req.requested_plan}
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            {req.billing_cycle} • {req.currency}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 max-w-[220px] break-words">
+                          {req.contact_note || <span className="text-slate-400">—</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded font-semibold text-[10px] uppercase ${
+                              req.status === "pending"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                : req.status === "approved"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {req.status === "pending" ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busyRequestId === req.id}
+                                onClick={() => handleApproveRequest(req)}
+                                className="px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer disabled:opacity-60"
+                              >
+                                {busyRequestId === req.id ? "..." : "Approve & Upgrade"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyRequestId === req.id}
+                                onClick={() => handleDismissRequest(req)}
+                                className="px-2.5 py-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium cursor-pointer disabled:opacity-60"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Handled</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* User Directory */}
@@ -306,6 +473,11 @@ export default function AdminDashboard() {
                             <span className="font-semibold text-slate-800">{user.name || "Anonymous User"}</span>
                             <span className="text-slate-400 mt-0.5">{user.email}</span>
                             {user.phone && <span className="text-slate-500 font-mono text-[10px] mt-0.5">{user.phone}</span>}
+                            {user.created_at && (
+                              <span className="text-slate-400 text-[10px] mt-0.5">
+                                Joined {new Date(user.created_at).toLocaleDateString()}
+                              </span>
+                            )}
                           </div>
                         </td>
                         

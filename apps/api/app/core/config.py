@@ -53,13 +53,14 @@ class Settings(BaseSettings):
     # OpenAI Settings
     OPENAI_API_KEY: str = "sk-placeholder"
     
-    # SMTP Settings (For Welcome Emails)
+    # SMTP & Owner Alert Settings
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
-    SMTP_FROM: str = "no-reply@imageshare.com"
+    SMTP_FROM: str = "supportgetimageshare@gmail.com"
     SMTP_FROM_NAME: str = "ImageShare"
+    ADMIN_NOTIFY_EMAIL: str = "supportgetimageshare@gmail.com"
 
     # Direct Google OAuth 2.0 (shows ImageShare / getimageshare.com instead of supabase.co)
     GOOGLE_CLIENT_ID: Optional[str] = None

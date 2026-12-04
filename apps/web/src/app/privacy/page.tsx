@@ -58,8 +58,8 @@ export default function PrivacyPolicyPage() {
           <h2 className="text-lg font-bold text-slate-900">5. Contact</h2>
           <p>
             For privacy or data deletion requests, reach out to{" "}
-            <a href="mailto:support@getimageshare.com" className="text-blue-600 underline">
-              support@getimageshare.com
+            <a href="mailto:supportgetimageshare@gmail.com" className="text-blue-600 underline">
+              supportgetimageshare@gmail.com
             </a>.
           </p>
         </section>

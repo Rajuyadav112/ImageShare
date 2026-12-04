@@ -37,8 +37,8 @@ export default function RefundPolicyPage() {
           <p>
             If you experience a technical issue that prevents you from using ImageShare as promised,
             or were charged in error, please contact us within 7 days of your billing date at{" "}
-            <a href="mailto:support@getimageshare.com" className="text-blue-600 underline">
-              support@getimageshare.com
+            <a href="mailto:supportgetimageshare@gmail.com" className="text-blue-600 underline">
+              supportgetimageshare@gmail.com
             </a>{" "}
             with your account email and payment reference.
           </p>

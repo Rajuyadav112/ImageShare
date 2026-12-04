@@ -93,6 +93,9 @@ export default function PricingSection({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<(typeof PLANS)[number] | null>(null);
   const [requestSubmitted, setRequestSubmitted] = useState(false);
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [contactNote, setContactNote] = useState("");
 
   const normalizedTier = (currentTier || "").toUpperCase();
 
@@ -158,7 +161,24 @@ export default function PricingSection({
 
     // Smooth fallback modal before Dodo Payments keys are added to Render
     setRequestSubmitted(false);
+    setRequestError(null);
+    setContactNote("");
     setSelectedPlan(plan);
+  };
+
+  const handleSubmitUpgradeRequest = async () => {
+    if (!selectedPlan || (selectedPlan.id !== "PRO" && selectedPlan.id !== "BUSINESS")) return;
+    setRequestSubmitting(true);
+    setRequestError(null);
+    try {
+      await api.submitUpgradeRequest(selectedPlan.id, billing, currency, contactNote);
+      setRequestSubmitted(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not submit request. Please try again.";
+      setRequestError(msg);
+    } finally {
+      setRequestSubmitting(false);
+    }
   };
 
   return (
@@ -438,10 +458,10 @@ export default function PricingSection({
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 text-sm text-emerald-900 flex flex-col gap-2.5">
                 <p className="font-bold">Upgrade Request Received</p>
                 <p className="text-xs leading-relaxed text-emerald-800">
-                  We&apos;ve noted your upgrade request for{" "}
-                  <strong>{userEmail || "your account"}</strong>. Our team activates early upgrades
-                  within 15 minutes. Reach us anytime at{" "}
-                  <strong>support@getimageshare.com</strong>.
+                  We&apos;ve recorded your upgrade request for{" "}
+                  <strong>{userEmail || "your account"}</strong>. Our team reviews requests and
+                  activates upgrades quickly. Reach us anytime at{" "}
+                  <strong>supportgetimageshare@gmail.com</strong>.
                 </p>
                 <button
                   onClick={() => setSelectedPlan(null)}
@@ -460,23 +480,44 @@ export default function PricingSection({
                     ))}
                   </ul>
                   <p className="pt-2.5 border-t border-slate-200 text-slate-500">
-                    Global auto-checkout (UPI, Cards, Apple Pay &amp; Google Pay via Dodo Payments)
-                    is finishing final activation. Request instant early activation below!
+                    Online auto-checkout is finishing final activation. Submit your request below
+                    and our team will activate your plan directly.
                   </p>
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    WhatsApp / Phone Number or Note (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. +91 98765 43210 or preferred payment method"
+                    value={contactNote}
+                    onChange={(e) => setContactNote(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+
+                {requestError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-3.5 py-2.5 rounded-xl">
+                    {requestError}
+                  </div>
+                )}
 
                 <div className="flex gap-3">
                   <button
                     onClick={() => setSelectedPlan(null)}
-                    className="flex-1 btn-secondary py-2.5 text-sm cursor-pointer"
+                    disabled={requestSubmitting}
+                    className="flex-1 btn-secondary py-2.5 text-sm cursor-pointer disabled:opacity-60"
                   >
                     Cancel
                   </button>
                   <button
-                    onClick={() => setRequestSubmitted(true)}
-                    className="flex-1 btn-primary py-2.5 text-sm cursor-pointer"
+                    onClick={handleSubmitUpgradeRequest}
+                    disabled={requestSubmitting}
+                    className="flex-1 btn-primary py-2.5 text-sm cursor-pointer disabled:opacity-60"
                   >
-                    Request Upgrade
+                    {requestSubmitting ? "Sending..." : "Request Upgrade"}
                   </button>
                 </div>
               </>

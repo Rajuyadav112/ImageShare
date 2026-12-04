@@ -7,7 +7,7 @@ from typing import Optional
 
 import httpx
 import structlog
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -16,16 +16,25 @@ from app.core.config import settings
 from app.core.exceptions import AuraException
 from app.core.rate_limit import enforce_rate_limit
 from app.db.database import get_session
-from app.models.billing import BillingTransaction
+from app.models.billing import BillingTransaction, UpgradeRequest
 from app.models.user import User
+from app.services.email_service import EmailService
 
 logger = structlog.get_logger()
 router = APIRouter(tags=["Billing & Global Payments"])
+email_service = EmailService()
 
 
 class CheckoutRequest(BaseModel):
     plan: str  # "PRO" or "BUSINESS"
     billing_cycle: str = "monthly"  # "monthly" or "yearly"
+
+
+class UpgradeRequestCreate(BaseModel):
+    plan: str  # "PRO" or "BUSINESS"
+    billing_cycle: str = "monthly"
+    currency: str = "INR"
+    contact_note: Optional[str] = None
 
 
 class CheckoutResponse(BaseModel):
@@ -217,9 +226,77 @@ async def create_checkout_session(
     )
 
 
+@router.post("/upgrade-request", status_code=status.HTTP_201_CREATED)
+def create_upgrade_request(
+    payload: UpgradeRequestCreate,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Save a manual upgrade request to DB and immediately notify the site owner."""
+    enforce_rate_limit(
+        request,
+        scope="billing_upgrade_request",
+        limit=5,
+        window_seconds=600,
+        identity=f"user:{current_user.id}",
+    )
+
+    plan = payload.plan.strip().upper()
+    cycle = payload.billing_cycle.strip().lower()
+    currency = payload.currency.strip().upper()
+    if plan not in ("PRO", "BUSINESS"):
+        raise AuraException("Invalid plan selected. Choose PRO or BUSINESS.", status.HTTP_400_BAD_REQUEST)
+    if cycle not in ("monthly", "yearly"):
+        cycle = "monthly"
+    if currency not in ("INR", "USD"):
+        currency = "INR"
+
+    clean_note = (payload.contact_note or "").strip()[:300] or None
+
+    req_row = UpgradeRequest(
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_name=current_user.name,
+        requested_plan=plan,
+        billing_cycle=cycle,
+        currency=currency,
+        contact_note=clean_note,
+        status="pending",
+    )
+    session.add(req_row)
+    session.commit()
+    session.refresh(req_row)
+
+    background_tasks.add_task(
+        email_service.send_owner_alert,
+        f"[ImageShare] Upgrade Request: {plan} ({cycle}) — {current_user.email}",
+        f"New {plan} Plan Upgrade Request",
+        {
+            "User Name": current_user.name or "N/A",
+            "User Email": current_user.email,
+            "User Phone": current_user.phone or "N/A",
+            "Requested Plan": f"{plan} ({cycle.title()} / {currency})",
+            "Contact / Note": clean_note or "None provided",
+            "Current Tier": current_user.tier,
+        },
+        current_user.email,
+    )
+
+    return {
+        "id": req_row.id,
+        "status": req_row.status,
+        "requested_plan": req_row.requested_plan,
+        "billing_cycle": req_row.billing_cycle,
+        "message": "Upgrade request recorded. Our team will contact you shortly.",
+    }
+
+
 @router.post("/webhook")
 async def dodo_payments_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
 ):
     raw_body = await request.body()
@@ -282,6 +359,19 @@ async def dodo_payments_webhook(
             user.tier = target_tier
             session.add(user)
             logger.info("dodo_user_upgraded", user_id=user.id, tier=target_tier, event=event_type)
+            background_tasks.add_task(
+                email_service.send_owner_alert,
+                f"[ImageShare] Paid Upgrade: {target_tier} — {user.email}",
+                f"Payment Confirmed ({event_type})",
+                {
+                    "User Name": user.name or "N/A",
+                    "User Email": user.email,
+                    "Upgraded Tier": target_tier,
+                    "Billing Cycle": billing_cycle,
+                    "Dodo Event": event_type,
+                },
+                user.email,
+            )
 
     elif event_type in ("subscription.cancelled", "subscription.expired", "subscription.failed"):
         tx_status = "cancelled"

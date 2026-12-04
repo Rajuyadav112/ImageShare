@@ -4,6 +4,7 @@ from app.db.database import get_session
 from app.api.dependencies import get_current_superadmin
 from app.models.user import User
 from app.models.image import Image
+from app.models.billing import UpgradeRequest
 from app.schemas.user import UserResponse
 from pydantic import BaseModel
 from typing import List, Optional
@@ -14,6 +15,7 @@ class SystemStatsResponse(BaseModel):
     total_users: int
     total_images: int
     total_storage_bytes: int
+    pending_upgrade_requests: int = 0
 
 class UserStatusUpdateRequest(BaseModel):
     is_active: bool
@@ -21,15 +23,27 @@ class UserStatusUpdateRequest(BaseModel):
 class UserTierUpdateRequest(BaseModel):
     tier: str
 
+class UpgradeRequestResponse(BaseModel):
+    id: str
+    user_id: str
+    user_email: str
+    user_name: Optional[str] = None
+    requested_plan: str
+    billing_cycle: str
+    currency: str
+    contact_note: Optional[str] = None
+    status: str
+    created_at: str
+
 @router.get("/users", response_model=List[UserResponse])
 def get_all_users(
     session: Session = Depends(get_session),
     current_admin = Depends(get_current_superadmin)
 ):
     """
-    Get all users registered in the system (Admin only)
+    Get all users registered in the system, newest signups first (Admin only)
     """
-    users = session.exec(select(User)).all()
+    users = session.exec(select(User).order_by(User.created_at.desc())).all()
     return users
 
 @router.put("/users/{user_id}/status", response_model=UserResponse)
@@ -97,9 +111,82 @@ def get_system_stats(
     # Total Storage Bytes
     sum_size = session.exec(select(func.sum(Image.size))).one()
     total_storage_bytes = sum_size if sum_size is not None else 0
+
+    # Pending Upgrade Requests
+    pending_upgrades = session.exec(
+        select(func.count(UpgradeRequest.id)).where(UpgradeRequest.status == "pending")
+    ).one()
     
     return SystemStatsResponse(
         total_users=total_users,
         total_images=total_images,
-        total_storage_bytes=total_storage_bytes
+        total_storage_bytes=total_storage_bytes,
+        pending_upgrade_requests=pending_upgrades or 0,
     )
+
+
+@router.get("/upgrade-requests", response_model=List[UpgradeRequestResponse])
+def list_upgrade_requests(
+    session: Session = Depends(get_session),
+    current_admin = Depends(get_current_superadmin),
+):
+    rows = session.exec(
+        select(UpgradeRequest).order_by(UpgradeRequest.created_at.desc())
+    ).all()
+    return [
+        UpgradeRequestResponse(
+            id=r.id,
+            user_id=r.user_id,
+            user_email=r.user_email,
+            user_name=r.user_name,
+            requested_plan=r.requested_plan,
+            billing_cycle=r.billing_cycle,
+            currency=r.currency,
+            contact_note=r.contact_note,
+            status=r.status,
+            created_at=r.created_at.isoformat(),
+        )
+        for r in rows
+    ]
+
+
+@router.post("/upgrade-requests/{request_id}/approve")
+def approve_upgrade_request(
+    request_id: str,
+    session: Session = Depends(get_session),
+    current_admin = Depends(get_current_superadmin),
+):
+    req_row = session.get(UpgradeRequest, request_id)
+    if not req_row:
+        raise HTTPException(status_code=404, detail="Upgrade request not found")
+
+    user = session.get(User, req_row.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    plan = req_row.requested_plan.upper()
+    if plan not in ("PRO", "BUSINESS"):
+        plan = "PRO"
+
+    user.tier = plan
+    req_row.status = "approved"
+    session.add(user)
+    session.add(req_row)
+    session.commit()
+    return {"status": "approved", "user_id": user.id, "new_tier": user.tier}
+
+
+@router.post("/upgrade-requests/{request_id}/dismiss")
+def dismiss_upgrade_request(
+    request_id: str,
+    session: Session = Depends(get_session),
+    current_admin = Depends(get_current_superadmin),
+):
+    req_row = session.get(UpgradeRequest, request_id)
+    if not req_row:
+        raise HTTPException(status_code=404, detail="Upgrade request not found")
+
+    req_row.status = "dismissed"
+    session.add(req_row)
+    session.commit()
+    return {"status": "dismissed", "id": req_row.id}

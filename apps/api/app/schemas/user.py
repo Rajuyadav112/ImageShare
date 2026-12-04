@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 
@@ -22,6 +23,7 @@ class UserResponse(BaseModel):
     storage_used: int
     is_active: bool
     is_superadmin: bool
+    created_at: Optional[datetime] = None
 
 class Token(BaseModel):
     access_token: str

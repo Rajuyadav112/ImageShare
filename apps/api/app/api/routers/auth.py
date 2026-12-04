@@ -138,6 +138,18 @@ async def google_oauth_exchange(
     )
     if is_new:
         background_tasks.add_task(email_service.send_welcome_email, user.email, user.name or user.email)
+        background_tasks.add_task(
+            email_service.send_owner_alert,
+            f"[ImageShare] New Google Signup: {user.email}",
+            "New User Signed Up (Google)",
+            {
+                "Name": user.name or "N/A",
+                "Email": user.email,
+                "Method": "Direct Google OAuth",
+                "Plan": user.tier,
+            },
+            user.email,
+        )
 
     return Token(
         access_token=create_access_token(subject=user.id),
@@ -157,6 +169,19 @@ def signup(
 ):
     user = auth_service.create_user(user_in)
     background_tasks.add_task(email_service.send_welcome_email, user.email, user.name or user.email)
+    background_tasks.add_task(
+        email_service.send_owner_alert,
+        f"[ImageShare] New Email Signup: {user.email}",
+        "New User Signed Up (Email)",
+        {
+            "Name": user.name or "N/A",
+            "Email": user.email,
+            "Phone": user.phone or "N/A",
+            "Method": "Email & Password",
+            "Plan": user.tier,
+        },
+        user.email,
+    )
     return user
 
 @router.post(
@@ -184,6 +209,18 @@ def google_sync(
     )
     if is_new:
         background_tasks.add_task(email_service.send_welcome_email, user.email, user.name or user.email)
+        background_tasks.add_task(
+            email_service.send_owner_alert,
+            f"[ImageShare] New Google Signup: {user.email}",
+            "New User Signed Up (Google)",
+            {
+                "Name": user.name or "N/A",
+                "Email": user.email,
+                "Method": "Direct Google OAuth",
+                "Plan": user.tier,
+            },
+            user.email,
+        )
         
     return Token(
         access_token=create_access_token(subject=user.id),
