@@ -285,6 +285,17 @@ export const api = {
     return await res.json();
   },
 
+  adminDeleteUser: async (user_id: string) => {
+    const res = await fetch(`${API_BASE_URL}/admin/users/${encodeURIComponent(user_id)}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to delete user");
+    }
+    return await res.json();
+  },
+
   adminGetStats: async () => {
     const res = await fetch(`${API_BASE_URL}/admin/stats`, {
       headers: getAuthHeaders(),

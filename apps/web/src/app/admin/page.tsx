@@ -41,6 +41,7 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState<StatsRecord | null>(null);
   const [upgradeRequests, setUpgradeRequests] = useState<UpgradeRequestRecord[]>([]);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -164,6 +165,34 @@ export default function AdminDashboard() {
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, tier: updatedUser.tier } : u));
     } catch (err: any) {
       alert(err.message || "Failed to update tier.");
+    }
+  };
+
+  const handleDeleteUser = async (user: UserRecord) => {
+    const confirmed = window.confirm(
+      `Permanently delete ${user.email}?\n\nThis will permanently delete their account and all hosted images from cloud storage. This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingUserId(user.id);
+    try {
+      const res = await api.adminDeleteUser(user.id);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      setUpgradeRequests((prev) => prev.filter((r) => r.user_id !== user.id));
+      setStats((prev) =>
+        prev
+          ? {
+              ...prev,
+              total_users: Math.max(prev.total_users - 1, 0),
+              total_images: Math.max(prev.total_images - (res.deleted_images || 0), 0),
+              total_storage_bytes: Math.max(prev.total_storage_bytes - (res.freed_bytes || 0), 0),
+            }
+          : prev
+      );
+    } catch (err: any) {
+      alert(err.message || "Failed to delete user.");
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -505,21 +534,30 @@ export default function AdminDashboard() {
                           {formatBytes(user.storage_used)}
                         </td>
                         
-                        {/* Active/Banned Toggle */}
+                        {/* Active/Banned Toggle + Permanent Delete */}
                         <td className="px-6 py-4">
                           {user.email === "rajuyadav84211@gmail.com" ? (
-                            <span className="text-emerald-600 font-medium">Unbannable</span>
+                            <span className="text-emerald-600 font-medium">Protected</span>
                           ) : (
-                            <button
-                              onClick={() => handleStatusToggle(user.id, user.is_active)}
-                              className={`px-3 py-1 rounded font-medium cursor-pointer transition-colors ${
-                                user.is_active 
-                                  ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
-                                  : "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              }`}
-                            >
-                              {user.is_active ? "Active" : "Banned"}
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleStatusToggle(user.id, user.is_active)}
+                                className={`px-3 py-1 rounded font-medium cursor-pointer transition-colors ${
+                                  user.is_active 
+                                    ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
+                                    : "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                }`}
+                              >
+                                {user.is_active ? "Active" : "Banned"}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteUser(user)}
+                                disabled={deletingUserId === user.id}
+                                className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium cursor-pointer transition-colors disabled:opacity-60"
+                              >
+                                {deletingUserId === user.id ? "..." : "Delete"}
+                              </button>
+                            </div>
                           )}
                         </td>
 

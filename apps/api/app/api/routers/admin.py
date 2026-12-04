@@ -4,12 +4,14 @@ from app.db.database import get_session
 from app.api.dependencies import get_current_superadmin
 from app.models.user import User
 from app.models.image import Image
-from app.models.billing import UpgradeRequest
+from app.models.billing import BillingTransaction, UpgradeRequest
 from app.schemas.user import UserResponse
+from app.services.storage_service import StorageService
 from pydantic import BaseModel
 from typing import List, Optional
 
 router = APIRouter(prefix="/admin", tags=["Superadmin Dashboard"])
+storage_service = StorageService()
 
 class SystemStatsResponse(BaseModel):
     total_users: int
@@ -93,6 +95,55 @@ def update_user_tier(
     session.commit()
     session.refresh(user)
     return user
+
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: str,
+    session: Session = Depends(get_session),
+    current_admin = Depends(get_current_superadmin),
+):
+    """
+    Permanently delete a user, their hosted images (R2 + DB), and billing records.
+    Owner account cannot be deleted.
+    """
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user.email == "rajuyadav84211@gmail.com" or user.id == current_admin.id:
+        raise HTTPException(status_code=400, detail="Cannot delete the system owner account")
+
+    # 1. Remove all user images from cloud storage + DB
+    user_images = session.exec(select(Image).where(Image.user_id == user_id)).all()
+    freed_bytes = 0
+    for img in user_images:
+        freed_bytes += img.size or 0
+        try:
+            storage_service.delete_image(img.object_name)
+        except Exception:
+            pass
+        session.delete(img)
+
+    # 2. Remove dependent billing & upgrade request rows to satisfy FK constraints
+    upgrade_rows = session.exec(select(UpgradeRequest).where(UpgradeRequest.user_id == user_id)).all()
+    for row in upgrade_rows:
+        session.delete(row)
+
+    tx_rows = session.exec(select(BillingTransaction).where(BillingTransaction.user_id == user_id)).all()
+    for row in tx_rows:
+        session.delete(row)
+
+    # 3. Delete the user
+    session.delete(user)
+    session.commit()
+
+    return {
+        "status": "deleted",
+        "deleted_user_id": user_id,
+        "deleted_images": len(user_images),
+        "freed_bytes": freed_bytes,
+    }
 
 @router.get("/stats", response_model=SystemStatsResponse)
 def get_system_stats(
