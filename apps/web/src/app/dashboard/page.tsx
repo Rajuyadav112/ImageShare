@@ -1,6 +1,8 @@
 "use client";
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { readCache, writeCache, clearAppCache } from "@/lib/cache";
 import ImageViewer from "@/components/ImageViewer";
 import BrandLogo from "@/components/BrandLogo";
 import { ToastContainer, ToastMessage } from "@/components/Toast";
@@ -69,46 +71,61 @@ export default function DashboardPage() {
       }
     }
 
-    api
-      .getMe()
-      .then((profile) => {
+    // Instant 0ms hydration from per-session cache while fresh data fetches in parallel
+    const cachedProfile = readCache<{ is_superadmin?: boolean; name?: string; email?: string; tier?: string }>("profile");
+    const cachedImages = readCache<UploadedImage[]>("images");
+    if (cachedProfile) {
+      setAuthChecked(true);
+      if (cachedProfile.is_superadmin) setIsSuperadmin(true);
+      if (cachedProfile.name) setUserName(cachedProfile.name);
+      if (cachedProfile.email) setUserEmail(cachedProfile.email);
+      if (cachedProfile.tier) setUserTier(cachedProfile.tier);
+    }
+    if (cachedImages) {
+      setUploadedImages(cachedImages);
+    }
+
+    // Parallel fetch: profile + gallery load together (2x faster than sequential waterfall)
+    Promise.all([api.getMe(), api.getMyImages()])
+      .then(([profile, images]) => {
         setConnectionError(null);
         setAuthChecked(true);
         if (profile.is_superadmin) setIsSuperadmin(true);
         if (profile.name) setUserName(profile.name);
         if (profile.email) setUserEmail(profile.email);
         if (profile.tier) setUserTier(profile.tier);
+        writeCache("profile", profile);
 
-        api
-          .getMyImages()
-          .then((images) => {
-            const mapped: UploadedImage[] = images.map((img: Record<string, unknown>) => ({
-              id: String(img.id),
-              url: String(img.url),
-              name: String(img.url).split("/").pop() || String(img.id),
-              size: typeof img.size === "number" ? img.size : undefined,
-              mimeType: typeof img.mime_type === "string" ? img.mime_type : undefined,
-              createdAt: typeof img.created_at === "string" ? img.created_at : undefined,
-            }));
-            setUploadedImages(mapped);
-          })
-          .catch((e) => {
-            console.error(e);
-            addToast("error", "Could not load your media gallery.");
-          });
+        const mapped: UploadedImage[] = images.map((img: Record<string, unknown>) => ({
+          id: String(img.id),
+          url: String(img.url),
+          name: String(img.url).split("/").pop() || String(img.id),
+          size: typeof img.size === "number" ? img.size : undefined,
+          mimeType: typeof img.mime_type === "string" ? img.mime_type : undefined,
+          createdAt: typeof img.created_at === "string" ? img.created_at : undefined,
+        }));
+        setUploadedImages(mapped);
+        writeCache("images", mapped);
       })
       .catch((err: Error & { status?: number }) => {
         if (err.status === 0 || (err.status && err.status >= 500)) {
           setAuthChecked(true);
           setConnectionError(
-            "Backend server is offline or unreachable. Please make sure it is running."
+            "Backend server is waking up or unreachable. Please click Retry in a moment."
           );
         } else {
+          clearAppCache();
           localStorage.removeItem("token");
           window.location.href = "/signup";
         }
       });
   }, [addToast]);
+
+  useEffect(() => {
+    if (authChecked) {
+      writeCache("images", uploadedImages);
+    }
+  }, [authChecked, uploadedImages]);
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -190,6 +207,7 @@ export default function DashboardPage() {
   }, [authChecked, uploadFiles]);
 
   const handleLogout = () => {
+    clearAppCache();
     localStorage.removeItem("token");
     window.location.href = "/";
   };
@@ -421,8 +439,20 @@ export default function DashboardPage() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <div className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
+          <BrandLogo size="sm" showText />
+          <div className="w-8 h-8 rounded-full bg-slate-200 animate-pulse" />
+        </div>
+        <div className="max-w-5xl w-full mx-auto p-4 sm:p-8 flex flex-col gap-6">
+          <div className="h-12 w-72 bg-slate-200/70 rounded-xl animate-pulse" />
+          <div className="h-44 w-full bg-white border border-slate-200 rounded-xl animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-52 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -451,22 +481,22 @@ export default function DashboardPage() {
       {/* TOP NAVBAR */}
       <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8 gap-2">
-          <a href="/" className="shrink-0">
+          <Link href="/" className="shrink-0">
             <BrandLogo size="sm" showText />
-          </a>
+          </Link>
 
           {/* Desktop Navigation Tabs */}
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
-            <a href="/dashboard" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
+            <Link href="/dashboard" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
               Dashboard
-            </a>
-            <a
+            </Link>
+            <Link
               href="/analytics"
               className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
             >
               Usage Analytics
-            </a>
-            <a
+            </Link>
+            <Link
               href="/pricing"
               className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-1.5"
             >
@@ -476,14 +506,14 @@ export default function DashboardPage() {
                   Upgrade
                 </span>
               )}
-            </a>
+            </Link>
             {isSuperadmin && (
-              <a
+              <Link
                 href="/admin"
                 className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
               >
                 Control Panel
-              </a>
+              </Link>
             )}
           </nav>
 
@@ -571,19 +601,19 @@ export default function DashboardPage() {
 
         {/* Clean Mobile Sub-Nav Bar */}
         <nav className="md:hidden flex items-center justify-around border-t border-slate-100 bg-slate-50/80 px-2 py-1.5 text-xs font-semibold">
-          <a href="/dashboard" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">
+          <Link href="/dashboard" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">
             Dashboard
-          </a>
-          <a href="/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+          </Link>
+          <Link href="/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
             Analytics
-          </a>
-          <a href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+          </Link>
+          <Link href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
             Pricing
-          </a>
+          </Link>
           {isSuperadmin && (
-            <a href="/admin" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+            <Link href="/admin" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
               Admin
-            </a>
+            </Link>
           )}
         </nav>
       </header>
@@ -734,6 +764,8 @@ export default function DashboardPage() {
                         >
                           <img
                             src={img.url}
+                            loading="lazy"
+                            decoding="async"
                             className="absolute inset-0 w-full h-full object-contain cursor-zoom-in group-hover:scale-[1.02] transition-transform duration-200"
                             alt={img.name}
                             onClick={() => setSelectedImage(img)}

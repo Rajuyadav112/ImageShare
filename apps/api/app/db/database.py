@@ -22,14 +22,22 @@ def _normalize_db_url(url: str) -> str:
 database_url = _normalize_db_url(settings.DATABASE_URL)
 
 connect_args = {}
+engine_kwargs = {
+    "echo": False,
+    "pool_pre_ping": True,
+}
 if database_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
+else:
+    # Keep warm pooled Postgres connections to avoid repeated TLS handshakes on every request
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
+    engine_kwargs["pool_recycle"] = 240
 
 engine = create_engine(
     database_url,
-    echo=False,
-    pool_pre_ping=True,
     connect_args=connect_args,
+    **engine_kwargs,
 )
 
 

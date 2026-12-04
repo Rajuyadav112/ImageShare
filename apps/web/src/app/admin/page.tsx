@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { readCache, writeCache, clearAppCache } from "@/lib/cache";
 import BrandLogo from "@/components/BrandLogo";
 
 type UserRecord = {
@@ -50,33 +52,41 @@ export default function AdminDashboard() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   useEffect(() => {
-    // 1. Authenticate check & Fetch admin permissions
-    api.getMe()
-      .then((profile) => {
-        if (profile.name) setUserName(profile.name);
-        if (profile.email) setUserEmail(profile.email);
+    const closeMenu = () => setIsDropdownOpen(false);
+    window.addEventListener("click", closeMenu);
+    return () => window.removeEventListener("click", closeMenu);
+  }, []);
 
-        if (profile.is_superadmin) {
-          setIsAdmin(true);
-          loadAdminData();
-        } else {
-          setIsAdmin(false);
-          setLoading(false);
-          // Redirect standard user
-          setTimeout(() => {
-            window.location.href = "/";
-          }, 2000);
-        }
-      })
-      .catch(() => {
-        setIsAdmin(false);
-        setLoading(false);
-        // Redirect anonymous
-        window.location.href = "/login";
-      });
+  useEffect(() => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) {
+      window.location.href = "/login";
+      return;
+    }
+
+    // Instant 0ms hydration from sessionStorage cache while fresh overview loads silently
+    const cached = readCache<{
+      profile: { name?: string; email?: string; is_superadmin?: boolean };
+      stats: StatsRecord;
+      users: UserRecord[];
+      upgrade_requests: UpgradeRequestRecord[];
+    }>("admin_overview");
+
+    if (cached && cached.profile?.is_superadmin) {
+      setIsAdmin(true);
+      if (cached.profile.name) setUserName(cached.profile.name);
+      if (cached.profile.email) setUserEmail(cached.profile.email);
+      setStats(cached.stats);
+      setUsers(cached.users);
+      setUpgradeRequests(cached.upgrade_requests);
+      setLoading(false);
+    }
+
+    loadAdminData(!cached);
   }, []);
 
   const handleLogout = () => {
+    clearAppCache();
     localStorage.removeItem("token");
     window.location.href = "/login";
   };
@@ -90,19 +100,31 @@ export default function AdminDashboard() {
     return parts[0].substring(0, 2).toUpperCase();
   };
 
-  const loadAdminData = async () => {
-    setLoading(true);
+  const loadAdminData = async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     try {
-      const [usersData, statsData, requestsData] = await Promise.all([
-        api.adminGetUsers(),
-        api.adminGetStats(),
-        api.adminGetUpgradeRequests().catch(() => []),
-      ]);
-      setUsers(usersData);
-      setStats(statsData);
-      setUpgradeRequests(requestsData);
-    } catch (e) {
-      alert("Failed to load admin dashboard data.");
+      const overview = await api.adminGetOverview();
+      setIsAdmin(true);
+      if (overview.profile?.name) setUserName(overview.profile.name);
+      if (overview.profile?.email) setUserEmail(overview.profile.email);
+      setUsers(overview.users || []);
+      setStats(overview.stats || null);
+      setUpgradeRequests(overview.upgrade_requests || []);
+      writeCache("admin_overview", overview);
+    } catch (err: unknown) {
+      const status = (err as Error & { status?: number })?.status;
+      if (status === 401) {
+        clearAppCache();
+        localStorage.removeItem("token");
+        window.location.href = "/login";
+      } else if (status === 403) {
+        setIsAdmin(false);
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 2000);
+      } else {
+        alert("Failed to load admin dashboard data.");
+      }
     } finally {
       setLoading(false);
     }
@@ -242,24 +264,24 @@ export default function AdminDashboard() {
       {/* HEADER */}
       <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8">
-          <a href="/" className="shrink-0">
+          <Link href="/" className="shrink-0">
             <BrandLogo size="sm" showText />
-          </a>
+          </Link>
 
           {/* Desktop Navigation Tabs */}
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
-            <a href="/dashboard" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            <Link href="/dashboard" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
               Dashboard
-            </a>
-            <a href="/analytics" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            </Link>
+            <Link href="/analytics" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
               Usage Analytics
-            </a>
-            <a href="/pricing" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            </Link>
+            <Link href="/pricing" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
               Pricing
-            </a>
-            <a href="/admin" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
+            </Link>
+            <Link href="/admin" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
               Control Panel
-            </a>
+            </Link>
           </nav>
 
           {/* Right Info */}
@@ -306,10 +328,10 @@ export default function AdminDashboard() {
         </div>
 
         <nav className="md:hidden flex items-center justify-around border-t border-slate-100 bg-slate-50/80 px-2 py-1.5 text-xs font-semibold">
-          <a href="/dashboard" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Dashboard</a>
-          <a href="/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Analytics</a>
-          <a href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Pricing</a>
-          <a href="/admin" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">Admin</a>
+          <Link href="/dashboard" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Dashboard</Link>
+          <Link href="/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Analytics</Link>
+          <Link href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">Pricing</Link>
+          <Link href="/admin" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">Admin</Link>
         </nav>
       </header>
 
@@ -368,7 +390,7 @@ export default function AdminDashboard() {
               </div>
               <button
                 type="button"
-                onClick={loadAdminData}
+                onClick={() => loadAdminData(false)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Refresh

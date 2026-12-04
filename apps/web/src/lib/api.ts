@@ -11,6 +11,8 @@ function resolveApiBaseUrl(): string {
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
+const HEALTH_URL = API_BASE_URL.replace(/\/api\/v1$/, "/health");
+let backendWarmupSent = false;
 
 const getAuthHeaders = (contentType: string | null = "application/json") => {
   const headers: Record<string, string> = {};
@@ -41,6 +43,12 @@ const handleApiError = async (res: Response, fallbackMessage: string) => {
 
 export const api = {
   baseUrl: API_BASE_URL,
+
+  warmUpBackend: () => {
+    if (typeof window === "undefined" || backendWarmupSent) return;
+    backendWarmupSent = true;
+    fetch(HEALTH_URL, { method: "GET", cache: "no-store" }).catch(() => {});
+  },
 
   login: async (email: string, password: string) => {
     const res = await fetch(`${API_BASE_URL}/auth/login`, {
@@ -251,6 +259,16 @@ export const api = {
   },
 
   // SUPERADMIN PANEL API CALLS
+  adminGetOverview: async () => {
+    const res = await fetch(`${API_BASE_URL}/admin/overview`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to load admin overview");
+    }
+    return await res.json();
+  },
+
   adminGetUsers: async () => {
     const res = await fetch(`${API_BASE_URL}/admin/users`, {
       headers: getAuthHeaders(),

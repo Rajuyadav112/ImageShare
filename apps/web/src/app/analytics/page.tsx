@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import { readCache, writeCache, clearAppCache } from "@/lib/cache";
 import BrandLogo from "@/components/BrandLogo";
 
 type DailyUsageItem = {
@@ -35,20 +37,37 @@ export default function Analytics() {
   }, []);
 
   useEffect(() => {
-    api
-      .getMe()
-      .then((profile) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) {
+      window.location.href = "/login";
+      return;
+    }
+
+    // Instant 0ms hydration from cache while fresh analytics load in parallel
+    const cachedProfile = readCache<{ is_superadmin?: boolean; name?: string; email?: string }>("profile");
+    if (cachedProfile) {
+      if (cachedProfile.is_superadmin) setIsSuperadmin(true);
+      if (cachedProfile.name) setUserName(cachedProfile.name);
+      if (cachedProfile.email) setUserEmail(cachedProfile.email);
+    }
+    const cachedStats = readCache<AnalyticsData>("analytics");
+    if (cachedStats) {
+      setStats(cachedStats);
+    }
+
+    Promise.all([api.getMe(), api.getAnalytics()])
+      .then(([profile, data]) => {
         if (profile.is_superadmin) setIsSuperadmin(true);
         if (profile.name) setUserName(profile.name);
         if (profile.email) setUserEmail(profile.email);
-        return api.getAnalytics();
-      })
-      .then((data) => {
         setStats(data);
         setError(null);
+        writeCache("profile", profile);
+        writeCache("analytics", data);
       })
       .catch((err) => {
         if (err.status === 401 || err.status === 403) {
+          clearAppCache();
           window.location.href = "/login";
         } else {
           setError(err.message || "Failed to load usage analytics.");
@@ -57,6 +76,7 @@ export default function Analytics() {
   }, []);
 
   const handleLogout = () => {
+    clearAppCache();
     localStorage.removeItem("token");
     window.location.href = "/login";
   };
@@ -84,24 +104,24 @@ export default function Analytics() {
     <main className="flex flex-col min-h-screen sm:h-screen w-full overflow-x-hidden sm:overflow-hidden bg-slate-50 text-slate-900">
       <header className="sticky top-0 sm:static border-b border-slate-200 bg-white z-20 shrink-0">
         <div className="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-8">
-          <a href="/" className="shrink-0">
+          <Link href="/" className="shrink-0">
             <BrandLogo size="sm" showText />
-          </a>
+          </Link>
 
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
-            <a href="/dashboard" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            <Link href="/dashboard" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
               Dashboard
-            </a>
-            <a href="/analytics" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
+            </Link>
+            <Link href="/analytics" className="px-4 py-2 rounded-md bg-blue-50 text-blue-700">
               Usage Analytics
-            </a>
-            <a href="/pricing" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+            </Link>
+            <Link href="/pricing" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
               Pricing
-            </a>
+            </Link>
             {isSuperadmin && (
-              <a href="/admin" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
+              <Link href="/admin" className="px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 transition-colors">
                 Control Panel
-              </a>
+              </Link>
             )}
           </nav>
 
@@ -163,19 +183,19 @@ export default function Analytics() {
         </div>
 
         <nav className="md:hidden flex items-center justify-around border-t border-slate-100 bg-slate-50/80 px-2 py-1.5 text-xs font-semibold">
-          <a href="/dashboard" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+          <Link href="/dashboard" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
             Dashboard
-          </a>
-          <a href="/analytics" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">
+          </Link>
+          <Link href="/analytics" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white">
             Analytics
-          </a>
-          <a href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+          </Link>
+          <Link href="/pricing" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
             Pricing
-          </a>
+          </Link>
           {isSuperadmin && (
-            <a href="/admin" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
+            <Link href="/admin" className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200/60">
               Admin
-            </a>
+            </Link>
           )}
         </nav>
       </header>

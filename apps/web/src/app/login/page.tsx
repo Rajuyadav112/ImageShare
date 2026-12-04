@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { startGoogleAuth } from "@/lib/googleAuth";
 import BrandLogo from "@/components/BrandLogo";
@@ -11,6 +11,10 @@ export default function Login() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    api.warmUpBackend();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

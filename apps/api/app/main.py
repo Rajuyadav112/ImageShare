@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
 
@@ -32,6 +33,7 @@ cors_kwargs = {
 if settings.ENVIRONMENT.lower() != "production":
     cors_kwargs["allow_origin_regex"] = r"https?://.*"
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(GlobalRateLimitMiddleware, limit=120, window_seconds=60)
 app.add_middleware(CORSMiddleware, **cors_kwargs)
 

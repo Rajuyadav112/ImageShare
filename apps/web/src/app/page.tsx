@@ -123,6 +123,7 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    api.warmUpBackend();
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     if (!token) return;
 

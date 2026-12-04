@@ -37,6 +37,58 @@ class UpgradeRequestResponse(BaseModel):
     status: str
     created_at: str
 
+class AdminOverviewResponse(BaseModel):
+    profile: UserResponse
+    stats: SystemStatsResponse
+    users: List[UserResponse]
+    upgrade_requests: List[UpgradeRequestResponse]
+
+
+@router.get("/overview", response_model=AdminOverviewResponse)
+def get_admin_overview(
+    session: Session = Depends(get_session),
+    current_admin: User = Depends(get_current_superadmin),
+):
+    """
+    Single-shot Admin dashboard payload (replaces 4 separate HTTP calls & extra auth queries).
+    """
+    users = session.exec(select(User).order_by(User.created_at.desc())).all()
+    upgrade_rows = session.exec(
+        select(UpgradeRequest).order_by(UpgradeRequest.created_at.desc())
+    ).all()
+
+    img_row = session.exec(select(func.count(Image.id), func.sum(Image.size))).one()
+    total_images = int(img_row[0] or 0)
+    total_storage_bytes = int(img_row[1] or 0)
+    pending_count = sum(1 for r in upgrade_rows if r.status == "pending")
+
+    return AdminOverviewResponse(
+        profile=current_admin,
+        stats=SystemStatsResponse(
+            total_users=len(users),
+            total_images=total_images,
+            total_storage_bytes=total_storage_bytes,
+            pending_upgrade_requests=pending_count,
+        ),
+        users=users,
+        upgrade_requests=[
+            UpgradeRequestResponse(
+                id=r.id,
+                user_id=r.user_id,
+                user_email=r.user_email,
+                user_name=r.user_name,
+                requested_plan=r.requested_plan,
+                billing_cycle=r.billing_cycle,
+                currency=r.currency,
+                contact_note=r.contact_note,
+                status=r.status,
+                created_at=r.created_at.isoformat(),
+            )
+            for r in upgrade_rows
+        ],
+    )
+
+
 @router.get("/users", response_model=List[UserResponse])
 def get_all_users(
     session: Session = Depends(get_session),
