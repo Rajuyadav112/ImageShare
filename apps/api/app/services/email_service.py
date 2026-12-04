@@ -3,6 +3,7 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Optional
+import httpx
 import structlog
 from app.core.config import settings
 
@@ -10,14 +11,54 @@ logger = structlog.get_logger()
 
 
 class EmailService:
+    def _send_via_brevo(self, to_email: str, subject: str, html_content: str, reply_to: Optional[str] = None) -> bool:
+        api_key = (settings.BREVO_API_KEY or "").strip()
+        if not api_key:
+            return False
+
+        sender_email = (settings.SMTP_FROM or settings.SMTP_USER or "supportgetimageshare@gmail.com").strip()
+        payload = {
+            "sender": {"name": settings.SMTP_FROM_NAME, "email": sender_email},
+            "to": [{"email": to_email}],
+            "subject": subject,
+            "htmlContent": html_content,
+        }
+        if reply_to:
+            payload["replyTo"] = {"email": reply_to}
+
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    json=payload,
+                    headers={
+                        "api-key": api_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                )
+            if resp.status_code in (200, 201, 202):
+                logger.info("email_sent_via_brevo", to=to_email, subject=subject)
+                return True
+            logger.error("brevo_email_failed", status=resp.status_code, body=resp.text[:300], to=to_email)
+            return False
+        except Exception as e:
+            logger.error("brevo_email_network_error", error=str(e), to=to_email)
+            return False
+
     def _send_html_email(self, to_email: str, subject: str, html_content: str, reply_to: Optional[str] = None):
+        # 1. Prefer Brevo HTTPS API (Port 443 — never blocked on Render Free Tier)
+        if (settings.BREVO_API_KEY or "").strip():
+            return self._send_via_brevo(to_email, subject, html_content, reply_to)
+
+        # 2. Fallback to direct SMTP (for local dev or paid Render instances)
         smtp_user = (settings.SMTP_USER or "").strip()
         smtp_password = (settings.SMTP_PASSWORD or "").strip()
         smtp_from = smtp_user or settings.SMTP_FROM
 
         if not smtp_user or not smtp_password:
             logger.info(
-                "smtp_not_configured_skipping_email",
+                "email_provider_not_configured_skipping",
                 to=to_email,
                 subject=subject,
             )

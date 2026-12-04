@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     # OpenAI Settings
     OPENAI_API_KEY: str = "sk-placeholder"
     
-    # SMTP & Owner Alert Settings
+    # Email & Owner Alert Settings (Brevo HTTPS API works on Render Free Tier; SMTP fallback for paid/local)
+    BREVO_API_KEY: Optional[str] = None
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
