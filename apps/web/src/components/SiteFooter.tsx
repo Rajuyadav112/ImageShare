@@ -57,8 +57,11 @@ export default function SiteFooter() {
           <Link href="/blog" className="hover:text-white transition-colors">
             Guides &amp; Blog
           </Link>
-          <Link href="/tools/imgbb-alternative" className="hover:text-white transition-colors">
-            ImageShare vs ImgBB
+          <Link href="/tools/jpg-to-url" className="hover:text-white transition-colors">
+            JPG to URL
+          </Link>
+          <Link href="/tools/png-to-url" className="hover:text-white transition-colors">
+            PNG to URL
           </Link>
           <Link href="/tools/bulk-image-urls-csv" className="hover:text-white transition-colors">
             Bulk URLs to CSV
