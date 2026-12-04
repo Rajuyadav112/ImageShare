@@ -1,19 +1,148 @@
+from urllib.parse import urlparse
+import httpx
+import structlog
 from fastapi import APIRouter, Depends, status, BackgroundTasks
 from sqlmodel import Session
 from app.db.database import get_session
-from app.schemas.user import UserCreate, UserLogin, UserResponse, Token, RefreshTokenRequest, GoogleSyncRequest
+from app.schemas.user import (
+    UserCreate,
+    UserLogin,
+    UserResponse,
+    Token,
+    RefreshTokenRequest,
+    GoogleSyncRequest,
+    GoogleExchangeRequest,
+)
 from app.services.auth_service import AuthService
 from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.services.email_service import EmailService
+from app.core.config import settings
+from app.core.exceptions import AuraException
 from app.core.security import create_access_token, create_refresh_token
 from app.core.rate_limit import rate_limit_dependency
 
+logger = structlog.get_logger()
 router = APIRouter(tags=["Authentication"])
 email_service = EmailService()
 
+
+def _is_direct_google_oauth_enabled() -> bool:
+    cid = (settings.GOOGLE_CLIENT_ID or "").strip()
+    secret = (settings.GOOGLE_CLIENT_SECRET or "").strip()
+    return bool(cid and secret)
+
+
+def _is_allowed_redirect_uri(uri: str) -> bool:
+    try:
+        parsed = urlparse(uri)
+    except Exception:
+        return False
+    if parsed.path.rstrip("/") != "/auth/callback":
+        return False
+    origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+    allowed = {
+        "https://www.getimageshare.com",
+        "https://getimageshare.com",
+        "https://image-share-bay.vercel.app",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        settings.FRONTEND_URL.rstrip("/").lower(),
+    }
+    return origin in allowed
+
+
 def get_auth_service(session: Session = Depends(get_session)) -> AuthService:
     return AuthService(session=session)
+
+
+@router.get("/google/config")
+def google_oauth_config():
+    """Returns whether direct domain Google OAuth (getimageshare.com) is active."""
+    enabled = _is_direct_google_oauth_enabled()
+    return {
+        "direct_oauth_enabled": enabled,
+        "client_id": settings.GOOGLE_CLIENT_ID.strip() if enabled else None,
+    }
+
+
+@router.post(
+    "/google/exchange",
+    response_model=Token,
+    dependencies=[Depends(rate_limit_dependency("auth_google_exchange", limit=15, window_seconds=300))],
+)
+async def google_oauth_exchange(
+    payload: GoogleExchangeRequest,
+    background_tasks: BackgroundTasks,
+    auth_service: AuthService = Depends(get_auth_service),
+):
+    if not _is_direct_google_oauth_enabled():
+        raise AuraException(
+            "Direct Google sign-in is not configured on the server yet.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    if not _is_allowed_redirect_uri(payload.redirect_uri):
+        raise AuraException("Invalid redirect URI.", status.HTTP_400_BAD_REQUEST)
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": payload.code,
+                    "client_id": settings.GOOGLE_CLIENT_ID.strip(),
+                    "client_secret": settings.GOOGLE_CLIENT_SECRET.strip(),
+                    "redirect_uri": payload.redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            if token_resp.status_code != 200:
+                logger.warning("google_token_exchange_failed", status=token_resp.status_code, body=token_resp.text[:300])
+                raise AuraException(
+                    "Google authentication expired or invalid. Please try signing in again.",
+                    status.HTTP_401_UNAUTHORIZED,
+                )
+
+            token_data = token_resp.json()
+            google_access_token = token_data.get("access_token")
+            if not google_access_token:
+                raise AuraException("Google did not return an access token.", status.HTTP_401_UNAUTHORIZED)
+
+            userinfo_resp = await client.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {google_access_token}"},
+            )
+            if userinfo_resp.status_code != 200:
+                raise AuraException("Could not fetch Google account profile.", status.HTTP_401_UNAUTHORIZED)
+
+            profile = userinfo_resp.json()
+    except AuraException:
+        raise
+    except Exception as e:
+        logger.error("google_oauth_network_error", error=str(e))
+        raise AuraException("Unable to reach Google authentication servers.", status.HTTP_502_BAD_GATEWAY)
+
+    email = profile.get("email")
+    if not email or profile.get("email_verified") is False:
+        raise AuraException("A verified Google email address is required.", status.HTTP_400_BAD_REQUEST)
+
+    full_name = profile.get("name") or email.split("@")[0]
+    google_sub = str(profile.get("sub") or email)
+
+    user, is_new = auth_service.google_sync_user(
+        email=email,
+        name=full_name,
+        external_id=google_sub,
+    )
+    if is_new:
+        background_tasks.add_task(email_service.send_welcome_email, user.email, user.name or user.email)
+
+    return Token(
+        access_token=create_access_token(subject=user.id),
+        refresh_token=create_refresh_token(subject=user.id),
+    )
 
 @router.post(
     "/signup",

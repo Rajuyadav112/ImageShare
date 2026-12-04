@@ -13,6 +13,44 @@ export default function AuthCallbackPage() {
 
     const completeGoogleSignIn = async () => {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const oauthError = params.get("error");
+        if (oauthError) {
+          throw new Error(
+            oauthError === "access_denied"
+              ? "Google sign-in was cancelled."
+              : `Google sign-in error: ${oauthError}`
+          );
+        }
+
+        const code = params.get("code");
+        const state = params.get("state") || "";
+
+        // Direct Google OAuth 2.0 callback (shows ImageShare / getimageshare.com)
+        if (code && state.startsWith("direct_google_")) {
+          try {
+            const savedState = sessionStorage.getItem("google_oauth_state");
+            sessionStorage.removeItem("google_oauth_state");
+            if (savedState && savedState !== state) {
+              throw new Error("Security state mismatch. Please try signing in again.");
+            }
+          } catch (stateErr) {
+            if (stateErr instanceof Error && stateErr.message.includes("Security state")) {
+              throw stateErr;
+            }
+          }
+
+          setStatusText("Verifying your Google account...");
+          const redirectUri = `${window.location.origin}/auth/callback`;
+          await api.googleExchangeCode(code, redirectUri);
+
+          if (!cancelled) {
+            window.location.href = "/dashboard";
+          }
+          return;
+        }
+
+        // Legacy Supabase OAuth fallback (active only until direct Google keys are set)
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
 

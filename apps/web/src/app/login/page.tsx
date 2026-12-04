@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { api } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
+import { startGoogleAuth } from "@/lib/googleAuth";
 import BrandLogo from "@/components/BrandLogo";
 
 export default function Login() {
@@ -31,13 +31,7 @@ export default function Login() {
     setGoogleLoading(true);
     setErrorMsg(null);
     try {
-      const redirectTo =
-        typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
-      if (error) throw error;
+      await startGoogleAuth();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Google sign-in failed";
       setErrorMsg(msg);

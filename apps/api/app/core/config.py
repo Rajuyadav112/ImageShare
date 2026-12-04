@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     SMTP_FROM: str = "no-reply@imageshare.com"
     SMTP_FROM_NAME: str = "ImageShare"
 
+    # Direct Google OAuth 2.0 (shows ImageShare / getimageshare.com instead of supabase.co)
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+
     # Dodo Payments (Global Merchant of Record — India UPI + 150+ Countries)
     DODO_PAYMENTS_API_KEY: Optional[str] = None
     DODO_PAYMENTS_WEBHOOK_KEY: Optional[str] = None

@@ -36,3 +36,7 @@ class GoogleSyncRequest(BaseModel):
     name: Optional[str] = None
     id: str
 
+class GoogleExchangeRequest(BaseModel):
+    code: str
+    redirect_uri: str
+

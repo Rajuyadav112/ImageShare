@@ -86,6 +86,35 @@ export const api = {
     return data;
   },
 
+  getGoogleAuthConfig: async (): Promise<{
+    direct_oauth_enabled: boolean;
+    client_id: string | null;
+  }> => {
+    const res = await fetch(`${API_BASE_URL}/auth/google/config`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return { direct_oauth_enabled: false, client_id: null };
+    }
+    return await res.json();
+  },
+
+  googleExchangeCode: async (code: string, redirectUri: string) => {
+    const res = await fetch(`${API_BASE_URL}/auth/google/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, redirect_uri: redirectUri }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Google sign-in verification failed");
+    }
+    const data = await res.json();
+    if (typeof window !== "undefined" && data.access_token) {
+      localStorage.setItem("token", data.access_token);
+    }
+    return data;
+  },
+
   chat: async (instruction: string) => {
     const response = await fetch(`${API_BASE_URL}/chat/instruction`, {
       method: "POST",
