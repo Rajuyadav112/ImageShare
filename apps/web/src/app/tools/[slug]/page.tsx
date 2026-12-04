@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
 import LiveToolStudio from "@/components/LiveToolStudio";
+import SiteFooter from "@/components/SiteFooter";
 import { SEO_TOOLS, SITE_URL, getSeoToolBySlug } from "@/lib/seo";
 
 type PageProps = {
@@ -314,20 +315,7 @@ export default async function SeoToolPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-slate-950 text-slate-400 py-8 px-4 sm:px-8 text-center text-xs">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>© {new Date().getFullYear()} ImageShare (getimageshare.com). All rights reserved.</span>
-          <div className="flex items-center gap-5">
-            <Link href="/" className="hover:text-white">Home</Link>
-            <Link href="/tools" className="hover:text-white">Tools</Link>
-            <Link href="/blog" className="hover:text-white">Guides</Link>
-            <Link href="/pricing" className="hover:text-white">Pricing</Link>
-            <Link href="/privacy" className="hover:text-white">Privacy</Link>
-            <Link href="/contact" className="hover:text-white">Contact</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

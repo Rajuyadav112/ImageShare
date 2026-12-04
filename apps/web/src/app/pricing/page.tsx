@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import PricingSection from "@/components/PricingSection";
 import BrandLogo from "@/components/BrandLogo";
+import SiteFooter from "@/components/SiteFooter";
 import { api } from "@/lib/api";
 import { readCache, writeCache, clearAppCache } from "@/lib/cache";
 
@@ -230,6 +231,8 @@ export default function PricingPage() {
           </div>
         </section>
       </div>
+
+      <SiteFooter />
     </main>
   );
 }

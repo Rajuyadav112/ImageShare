@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import BrandLogo from "@/components/BrandLogo";
+import SiteFooter from "@/components/SiteFooter";
 import { SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -54,6 +55,8 @@ export default function TermsPage() {
           </p>
         </section>
       </article>
+
+      <SiteFooter />
     </main>
   );
 }

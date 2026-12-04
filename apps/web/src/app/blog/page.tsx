@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import BrandLogo from "@/components/BrandLogo";
+import SiteFooter from "@/components/SiteFooter";
 import { BLOG_POSTS } from "@/lib/blog";
 import { SITE_URL } from "@/lib/seo";
 
@@ -102,17 +103,7 @@ export default function BlogIndexPage() {
         </div>
       </section>
 
-      <footer className="bg-slate-950 text-slate-400 py-8 px-4 sm:px-8 text-xs">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>© {new Date().getFullYear()} ImageShare (getimageshare.com). All rights reserved.</span>
-          <div className="flex items-center gap-5">
-            <Link href="/" className="hover:text-white">Home</Link>
-            <Link href="/tools" className="hover:text-white">Tools</Link>
-            <Link href="/pricing" className="hover:text-white">Pricing</Link>
-            <Link href="/contact" className="hover:text-white">Contact</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

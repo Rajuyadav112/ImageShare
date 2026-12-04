@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
+import SiteFooter from "@/components/SiteFooter";
 import { BLOG_POSTS, getBlogPostBySlug } from "@/lib/blog";
 import { SITE_URL } from "@/lib/seo";
 
@@ -63,6 +64,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         "@type": "Article",
         headline: post.title,
         description: post.metaDescription,
+        keywords: post.keywords.join(", "),
         datePublished: post.publishedAt,
         dateModified: post.publishedAt,
         url: pageUrl,
@@ -79,6 +81,17 @@ export default async function BlogPostPage({ params }: PageProps) {
             url: `${SITE_URL}/logo-icon.png`,
           },
         },
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: post.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.a,
+          },
+        })),
       },
     ],
   };
@@ -121,7 +134,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           <span className="text-slate-800 font-medium truncate">{post.category}</span>
         </nav>
 
-        <div className="flex items-center gap-3 text-xs mb-4">
+        <div className="flex flex-wrap items-center gap-3 text-xs mb-4">
           <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold">
             {post.category}
           </span>
@@ -133,9 +146,26 @@ export default async function BlogPostPage({ params }: PageProps) {
           {post.title}
         </h1>
 
-        <p className="text-base sm:text-lg text-slate-600 leading-relaxed mb-8 pb-8 border-b border-slate-200">
+        <p className="text-base sm:text-lg text-slate-600 leading-relaxed mb-8">
           {post.intro}
         </p>
+
+        {/* Key Takeaways Box (Boosts Featured Snippets & Reader Retention) */}
+        <div className="mb-10 p-5 sm:p-6 rounded-2xl bg-blue-50/50 border border-blue-100">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-700 mb-3">
+            Key Takeaways
+          </p>
+          <ul className="flex flex-col gap-2 text-sm text-slate-700">
+            {post.keyTakeaways.map((item) => (
+              <li key={item} className="flex items-start gap-2.5 leading-relaxed">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" className="text-blue-600 shrink-0 mt-1">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <div className="flex flex-col gap-10">
           {post.sections.map((sec) => (
@@ -180,8 +210,26 @@ export default async function BlogPostPage({ params }: PageProps) {
           </Link>
         </div>
 
+        {/* Article FAQs (Rich Google FAQ Snippets) */}
+        <section className="mt-12 pt-10 border-t border-slate-200">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-5">
+            Frequently Asked Questions
+          </h2>
+          <div className="flex flex-col gap-3.5">
+            {post.faqs.map((faq) => (
+              <div
+                key={faq.q}
+                className="p-5 rounded-2xl border border-slate-200 bg-white flex flex-col gap-1.5"
+              >
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{faq.q}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{faq.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Related Guides */}
-        <div className="mt-14 pt-10 border-t border-slate-200">
+        <div className="mt-12 pt-10 border-t border-slate-200">
           <h3 className="text-lg font-bold text-slate-900 mb-5">More Practical Guides</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {otherPosts.slice(0, 2).map((other) => (
@@ -198,17 +246,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         </div>
       </article>
 
-      <footer className="bg-slate-950 text-slate-400 py-8 px-4 sm:px-8 text-xs">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>© {new Date().getFullYear()} ImageShare (getimageshare.com). All rights reserved.</span>
-          <div className="flex items-center gap-5">
-            <Link href="/" className="hover:text-white">Home</Link>
-            <Link href="/tools" className="hover:text-white">Tools</Link>
-            <Link href="/blog" className="hover:text-white">Guides</Link>
-            <Link href="/pricing" className="hover:text-white">Pricing</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
