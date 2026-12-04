@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
+import { consumePostAuthRedirect } from "@/lib/pendingAsset";
 import BrandLogo from "@/components/BrandLogo";
 
 export default function AuthCallbackPage() {
@@ -45,7 +46,7 @@ export default function AuthCallbackPage() {
           await api.googleExchangeCode(code, redirectUri);
 
           if (!cancelled) {
-            window.location.href = "/dashboard";
+            window.location.href = consumePostAuthRedirect("/dashboard");
           }
           return;
         }
@@ -76,7 +77,7 @@ export default function AuthCallbackPage() {
         await api.googleSync(user.email, fullName, user.id);
 
         if (!cancelled) {
-          window.location.href = "/dashboard";
+          window.location.href = consumePostAuthRedirect("/dashboard");
         }
       } catch (err: unknown) {
         if (!cancelled) {

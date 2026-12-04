@@ -1,6 +1,8 @@
 export const SITE_URL = "https://www.getimageshare.com";
 export const SITE_NAME = "ImageShare";
 
+export type StudioToolMode = "remove-bg" | "white-bg" | "compress" | "resize";
+
 export type SeoToolConfig = {
   slug: string;
   badge: string;
@@ -11,6 +13,10 @@ export type SeoToolConfig = {
   heroHeadline: string;
   heroSubheadline: string;
   primaryCtaLabel: string;
+  liveStudioMode?: StudioToolMode;
+  comparisonTitle?: string;
+  comparisonCompetitor?: string;
+  comparisonRows?: [string, string, string][];
   steps: { num: string; title: string; desc: string }[];
   benefits: { title: string; desc: string }[];
   useCases: string[];
@@ -37,6 +43,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
     heroSubheadline:
       "Upload, drag & drop, or press Ctrl+V to turn your images into fast, embeddable CDN links. Works in HTML, Markdown, GitHub, blogs, and e-commerce sheets with zero watermarks.",
     primaryCtaLabel: "Upload Image & Get URL Free →",
+    liveStudioMode: "compress",
     steps: [
       {
         num: "01",
@@ -116,6 +123,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
     heroSubheadline:
       "Turn cluttered product photos, portraits, and logos into clean transparent PNG cutouts directly in your browser. Automatically saved to your cloud gallery with a live shareable URL.",
     primaryCtaLabel: "Remove Background Free →",
+    liveStudioMode: "remove-bg",
     steps: [
       {
         num: "01",
@@ -195,6 +203,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
     heroSubheadline:
       "Shoot products on your phone anywhere and convert them into marketplace-compliant studio white background photos in 1 click — complete with direct CSV image URLs.",
     primaryCtaLabel: "Make White BG Photo Free →",
+    liveStudioMode: "white-bg",
     steps: [
       {
         num: "01",
@@ -274,6 +283,7 @@ export const SEO_TOOLS: SeoToolConfig[] = [
     heroSubheadline:
       "Stop copying and pasting image links one by one. Drag & drop your entire product folder into ImageShare and download a clean Excel-ready CSV sheet with every direct URL in 1 click.",
     primaryCtaLabel: "Start Bulk Upload & CSV Export →",
+    liveStudioMode: "white-bg",
     steps: [
       {
         num: "01",
@@ -331,6 +341,458 @@ export const SEO_TOOLS: SeoToolConfig[] = [
       {
         q: "How many images can I host?",
         a: "Free accounts include 100 MB storage, Pro (₹499/mo) includes 1 GB (thousands of product photos), and Business (₹999/mo) includes 5 GB.",
+      },
+    ],
+  },
+  {
+    slug: "image-compressor",
+    badge: "Free Browser Image Compressor",
+    title: "Image Compressor & WebP Converter",
+    metaTitle: "Free Online Image Compressor & WebP Converter — Reduce Size Without Quality Loss",
+    metaDescription:
+      "Compress JPG, PNG, and WEBP images up to 80% smaller right in your browser. Zero watermarks, instant before/after preview, and 1-click cloud hosting URLs.",
+    keywords: [
+      "image compressor online free",
+      "compress image without losing quality",
+      "jpg to webp converter online",
+      "reduce photo file size kb",
+      "shopify product image compressor",
+      "compress png online free",
+    ],
+    heroHeadline: "Compress Images Up to 80% Smaller in Your Browser",
+    heroSubheadline:
+      "Shrink heavy product photos, screenshots, and web banners to fast-loading WebP or JPEG files in seconds — then download HD or generate a permanent CDN URL.",
+    primaryCtaLabel: "Open Full Dashboard →",
+    liveStudioMode: "compress",
+    steps: [
+      {
+        num: "01",
+        title: "Drop Your Photo Above",
+        desc: "Select or drag any JPG, PNG, or WEBP file up to 25 MB directly into the browser studio.",
+      },
+      {
+        num: "02",
+        title: "Adjust Format & Quality",
+        desc: "Pick ultra-light WebP or universal JPEG and slide the quality control while watching exact KB/MB savings.",
+      },
+      {
+        num: "03",
+        title: "Sign In Free to Download or Host",
+        desc: "Sign in in 5 seconds with Google or email to download full quality or copy a permanent Cloudflare R2 direct link.",
+      },
+    ],
+    benefits: [
+      {
+        title: "Faster Shopify & Website Speed",
+        desc: "Smaller WebP and optimized JPEG images boost Core Web Vitals, SEO scores, and mobile checkout conversions.",
+      },
+      {
+        title: "100% Client-Side Privacy",
+        desc: "Compression runs locally in your browser using HTML5 Canvas — instant previews with zero server wait queues.",
+      },
+      {
+        title: "Save Cloud Storage Quota",
+        desc: "Fit up to 5x more product photos inside your ImageShare storage plan by compressing before hosting.",
+      },
+      {
+        title: "1-Click Permanent CDN Link",
+        desc: "Need a live URL for your compressed image? Save it directly to your ImageShare gallery in one click.",
+      },
+    ],
+    useCases: [
+      "Optimizing product images for Shopify, WooCommerce, and D2C storefronts",
+      "Reducing photo size under 200 KB for government forms, resumes, and portals",
+      "Converting heavy PNG screenshots into lightweight WebP for blogs and docs",
+      "Speeding up email newsletters and landing page hero visuals",
+    ],
+    faqs: [
+      {
+        q: "Does compressing to WebP reduce visual quality?",
+        a: "At 75–85% quality, WebP typically cuts file size by 50–80% while remaining visually crisp and sharp on both mobile and desktop screens.",
+      },
+      {
+        q: "Are my photos uploaded to a server during compression?",
+        a: "No. Preview compression happens directly inside your browser. Your image is only uploaded if you click 'Save & Get Direct URL'.",
+      },
+      {
+        q: "Is there any watermark on compressed images?",
+        a: "Never. Every downloaded and hosted image is 100% watermark-free across Free, Pro, and Business plans.",
+      },
+    ],
+  },
+  {
+    slug: "image-resizer",
+    badge: "E-Commerce & Social Resizer",
+    title: "Marketplace Image Resizer",
+    metaTitle: "Free Image Resizer for Amazon, Flipkart, Meesho & Shopify (Exact Sizes)",
+    metaDescription:
+      "Resize product photos to exact Amazon (2000×2000), Flipkart (1500×1500), Meesho (1000×1000), and Shopify dimensions in 1 click with optional pure white padding.",
+    keywords: [
+      "amazon product image resizer",
+      "meesho image size converter 1000x1000",
+      "flipkart image resizer online free",
+      "shopify square photo maker",
+      "resize image without cropping",
+      "bulk ecommerce photo resizer",
+    ],
+    heroHeadline: "Resize Product Photos for Amazon, Flipkart, Meesho & Shopify",
+    heroSubheadline:
+      "Fit any rectangular phone photo into exact square marketplace dimensions with clean white padding — no awkward cropping, no Photoshop needed.",
+    primaryCtaLabel: "Open Full Dashboard →",
+    liveStudioMode: "resize",
+    steps: [
+      {
+        num: "01",
+        title: "Pick Your Marketplace Preset",
+        desc: "Choose 1-click presets for Amazon (2000×2000), Shopify (2048×2048), Flipkart (1500×1500), Meesho (1000×1000), or custom dimensions.",
+      },
+      {
+        num: "02",
+        title: "Drop Your Product Photo",
+        desc: "Our resizer centers your product cleanly inside the target canvas without stretching or cutting off edges.",
+      },
+      {
+        num: "03",
+        title: "Download or Get Direct Catalog URL",
+        desc: "Sign in free to download the exact-dimension image or host it directly for your marketplace CSV feed.",
+      },
+    ],
+    benefits: [
+      {
+        title: "Zero Cropping or Distortion",
+        desc: "Smart aspect-ratio fitting centers your entire product cleanly with optional pure #FFFFFF white background padding.",
+      },
+      {
+        title: "Built-In Marketplace Presets",
+        desc: "Stop Googling pixel requirements — switch between Amazon, Flipkart, Meesho, Shopify, and Instagram in one click.",
+      },
+      {
+        title: "Pair With AI White Background",
+        desc: "Switch tabs right inside the studio to remove cluttered backgrounds and apply pure white #FFFFFF before resizing.",
+      },
+      {
+        title: "Instant Cloud URL Hosting",
+        desc: "Publish your resized product photo straight to Cloudflare R2 and copy the direct HTTPS URL for seller spreadsheets.",
+      },
+    ],
+    useCases: [
+      "Meeting Amazon Seller Central 2000×2000 zoom-enabled main image rules",
+      "Formatting Meesho & Flipkart apparel and footwear catalogs to square ratios",
+      "Creating uniform 2048×2048 Shopify collection grids that look like a studio brand",
+      "Resizing visuals cleanly for Instagram 1080×1080 square posts",
+    ],
+    faqs: [
+      {
+        q: "What is the best image size for Amazon, Flipkart, and Meesho?",
+        a: "Amazon recommends 2000×2000 px for hover zoom, Flipkart works great at 1500×1500 px, and Meesho accepts clean 1000×1000 px square product images.",
+      },
+      {
+        q: "Will resizing stretch or crop my product?",
+        a: "No. ImageShare preserves your original aspect ratio and fits the product inside the square canvas with clean white or transparent padding.",
+      },
+      {
+        q: "Can I get a direct URL for the resized image?",
+        a: "Yes — click 'Save & Get Direct URL' after resizing to host it permanently on Cloudflare R2.",
+      },
+    ],
+  },
+  {
+    slug: "imgbb-alternative",
+    badge: "ImgBB Alternative",
+    title: "ImageShare vs ImgBB",
+    metaTitle: "Best Free ImgBB Alternative (2026) — Ad-Free Direct Links, AI BG Remover & CSV",
+    metaDescription:
+      "Looking for a reliable ImgBB alternative without ads or broken Shopify/Amazon CSV links? Compare ImageShare vs ImgBB: direct Cloudflare R2 URLs, AI White BG & CSV export.",
+    keywords: [
+      "imgbb alternative",
+      "imgbb alternative free",
+      "imgbb direct link shopify error",
+      "free image hosting without ads",
+      "better than imgbb for ecommerce",
+      "direct image url host",
+    ],
+    heroHeadline: "The Modern Ad-Free ImgBB Alternative Built for Sellers & Creators",
+    heroSubheadline:
+      "Tired of ImgBB banner ads, viewer-link errors in Shopify/Amazon CSV imports, and zero editing tools? Switch to permanent Cloudflare R2 direct URLs with built-in AI background removal.",
+    primaryCtaLabel: "Switch to ImageShare Free →",
+    liveStudioMode: "remove-bg",
+    comparisonTitle: "ImageShare vs ImgBB — Side-by-Side Comparison",
+    comparisonCompetitor: "ImgBB",
+    comparisonRows: [
+      ["Direct .jpg / .png CDN URLs (Shopify & Amazon CSV safe)", "Always direct Cloudflare R2", "Defaults to ibb.co viewer page"],
+      ["Zero Banner Ads on Free & Paid Plans", "100% Ad-Free", "Heavy display ads on Free"],
+      ["Built-in AI Background Remover (HD, No Watermark)", "Included 1-Click", "Not available"],
+      ["Pure White (#FFFFFF) E-Commerce Studio", "Included 1-Click", "Not available"],
+      ["1-Click Bulk Export All URLs to Excel CSV", "Built-in", "Not available"],
+      ["Browser Image Compressor & Marketplace Resizer", "Included", "Not available"],
+      ["Pro Plan Pricing (Ad-Free + Power Tools)", "₹499/mo ($9/mo)", "$12.99/mo (~₹1,100/mo)"],
+    ],
+    steps: [
+      {
+        num: "01",
+        title: "Create Your Clean Ad-Free Workspace",
+        desc: "Sign in with Google or email in 5 seconds — no pop-up ads and full control over every image you upload.",
+      },
+      {
+        num: "02",
+        title: "Upload & Clean Images in One Place",
+        desc: "Drop multiple product photos, remove backgrounds, apply pure white #FFFFFF, and compress to WebP without switching sites.",
+      },
+      {
+        num: "03",
+        title: "Copy Direct CDN Links or Export CSV",
+        desc: "Get raw direct URLs that Shopify, Amazon, GitHub, and browsers load reliably — or download an Excel-ready CSV sheet.",
+      },
+    ],
+    benefits: [
+      {
+        title: "No More Broken Shopify / Amazon CSV Imports",
+        desc: "Every ImageShare link points directly to the raw image file on Cloudflare R2 — never an HTML ad wrapper page.",
+      },
+      {
+        title: "All-in-One Studio Saves 3 Subscriptions",
+        desc: "Replace ImgBB + Remove.bg + Canva resizing with one fast workspace designed for real workflows.",
+      },
+      {
+        title: "100% Ad-Free Experience",
+        desc: "Your public share pages (/v/id) look clean and trustworthy when sent to clients, buyers, or team members.",
+      },
+      {
+        title: "Lower Pro Pricing With More Features",
+        desc: "ImageShare Pro costs ₹499/mo ($9/mo) compared to ImgBB Pro at $12.99/mo — and includes unlimited HD AI background removal.",
+      },
+    ],
+    useCases: [
+      "Shopify & Amazon sellers who faced download errors using ibb.co viewer links",
+      "Developers hosting crisp screenshots for GitHub READMEs, docs, and bug reports",
+      "Designers and freelancers sharing clean ad-free image previews with clients",
+      "Growing brands needing organized cloud image hosting with real analytics",
+    ],
+    faqs: [
+      {
+        q: "Why do ImgBB links sometimes fail in Shopify or Amazon CSV uploads?",
+        a: "ImgBB's default share URL is an HTML viewer page (ibb.co/...) rather than a raw direct file URL, and free hosts can throttle automated marketplace crawlers. ImageShare always provides direct Cloudflare R2 image file URLs.",
+      },
+      {
+        q: "Is ImageShare free to start like ImgBB?",
+        a: "Yes! Our Free plan includes 100 MB of ad-free Cloudflare R2 cloud storage, direct URLs, public share pages, and AI background removal with zero watermarks.",
+      },
+      {
+        q: "Does ImageShare support HTML and Markdown embed codes?",
+        a: "Yes. Every uploaded image includes 1-click copy tabs for Direct URL, Public Share Page, Markdown, and HTML <img> embed code.",
+      },
+    ],
+  },
+  {
+    slug: "jpg-to-url",
+    badge: "Free JPG to URL Converter",
+    title: "JPG to URL Converter",
+    metaTitle: "Free JPG to URL Converter Online — Instant Direct .jpg Image Links",
+    metaDescription:
+      "Convert any JPG or JPEG photo into a permanent direct HTTPS URL in seconds. Fast Cloudflare R2 hosting with HTML, Markdown embeds, and CSV export.",
+    keywords: [
+      "jpg to url",
+      "jpeg to url converter free",
+      "convert jpg to link online",
+      "jpg image link generator",
+      "direct jpg url free",
+    ],
+    heroHeadline: "Convert Any JPG Photo to a Permanent Direct URL",
+    heroSubheadline:
+      "Upload or compress your JPEG images and immediately generate permanent, fast-loading HTTPS direct links ready for websites, HTML emails, and marketplace spreadsheets.",
+    primaryCtaLabel: "Upload JPG & Get URL Free →",
+    liveStudioMode: "compress",
+    steps: [
+      {
+        num: "01",
+        title: "Drop or Upload Your JPG",
+        desc: "Optimize your JPEG right in the studio above or bulk-upload dozens of JPGs in your dashboard.",
+      },
+      {
+        num: "02",
+        title: "Host on Global Cloudflare R2 CDN",
+        desc: "Your file is stored securely with zero watermarks and zero forced ad redirect pages.",
+      },
+      {
+        num: "03",
+        title: "Copy Your Direct .jpg Link",
+        desc: "Paste the raw URL into HTML <img> tags, Markdown, Amazon/Shopify CSVs, or share via /v/id.",
+      },
+    ],
+    benefits: [
+      {
+        title: "Clean Raw .jpg URLs",
+        desc: "Direct file endpoints that render cleanly in every browser, CMS, and e-commerce importer.",
+      },
+      {
+        title: "Optional Browser Compression",
+        desc: "Reduce heavy 5 MB phone JPGs to fast 250 KB files before hosting so your pages load instantly.",
+      },
+      {
+        title: "Bulk Multi-File Upload",
+        desc: "Upload an entire folder of product JPGs and export all links to CSV in one click.",
+      },
+      {
+        title: "Permanent Until You Delete",
+        desc: "No 24-hour auto-expiration — your links stay live until you delete them from your dashboard.",
+      },
+    ],
+    useCases: [
+      "Product catalog JPG links for Amazon, Flipkart, Meesho, and Shopify CSV sheets",
+      "HTML email signatures, banners, and landing page embeds",
+      "Sharing full-resolution event or portfolio photos via direct links",
+      "Embedding photos into forums, Notion, Airtable, and Google Sheets",
+    ],
+    faqs: [
+      {
+        q: "How do I convert a JPG image to a direct URL for free?",
+        a: "Drop your JPG in the studio above or open your free ImageShare dashboard to upload and immediately copy the direct HTTPS image link.",
+      },
+      {
+        q: "Can I convert multiple JPG files to URLs at once?",
+        a: "Yes. Inside your dashboard, drag & drop multiple JPG files at once and click 'Export CSV' to get every URL in one spreadsheet.",
+      },
+    ],
+  },
+  {
+    slug: "png-to-url",
+    badge: "Free PNG to URL Converter",
+    title: "PNG to URL Converter",
+    metaTitle: "Free PNG to URL Converter — Host Transparent PNGs With Direct Links",
+    metaDescription:
+      "Turn any PNG or transparent cutout into a permanent direct HTTPS URL. Keep full alpha transparency, zero watermarks, and fast global CDN delivery.",
+    keywords: [
+      "png to url",
+      "transparent png hosting free",
+      "convert png to link online",
+      "png direct link generator",
+      "host logo png url",
+    ],
+    heroHeadline: "Convert Transparent PNGs to Permanent Direct URLs",
+    heroSubheadline:
+      "Host logos, UI icons, screenshots, and transparent AI cutouts with crisp alpha transparency preserved — zero compression artifacts and zero watermarks.",
+    primaryCtaLabel: "Upload PNG & Get URL Free →",
+    liveStudioMode: "remove-bg",
+    steps: [
+      {
+        num: "01",
+        title: "Upload Your PNG (or Remove BG First)",
+        desc: "Need a transparent PNG from a regular photo? Remove the background right above in 1 click.",
+      },
+      {
+        num: "02",
+        title: "Preserve Crisp Transparency",
+        desc: "ImageShare stores your PNG cleanly without flattening alpha transparency onto a solid box.",
+      },
+      {
+        num: "03",
+        title: "Copy Direct URL, HTML, or Markdown",
+        desc: "Embed your logo or cutout cleanly into GitHub READMEs, web apps, Shopify stores, or email signatures.",
+      },
+    ],
+    benefits: [
+      {
+        title: "Lossless Alpha Transparency",
+        desc: "Checkerboard preview lets you verify every transparent edge before sharing or embedding.",
+      },
+      {
+        title: "Built-In Transparent PNG Maker",
+        desc: "Convert any JPG into a transparent PNG right in the browser before generating its live link.",
+      },
+      {
+        title: "Fast Edge Delivery",
+        desc: "Ideal for brand logos, icons, and web assets that need sub-150ms loading globally.",
+      },
+      {
+        title: "Developer-Friendly Embeds",
+        desc: "Copy Markdown `![alt](url)` or HTML `<img src=...>` snippets in a single click.",
+      },
+    ],
+    useCases: [
+      "Hosting transparent company logos for HTML email signatures and invoices",
+      "Embedding UI screenshots and architecture diagrams in GitHub READMEs",
+      "Sharing transparent product cutouts with graphic designers and ad teams",
+      "Serving crisp PNG icons and badges for portfolios and prototypes",
+    ],
+    faqs: [
+      {
+        q: "Does ImageShare preserve transparent backgrounds on PNG files?",
+        a: "Yes! Transparent PNG files keep their full alpha channel with zero white-box flattening.",
+      },
+      {
+        q: "Can I remove a photo's background and get a PNG URL in one step?",
+        a: "Yes — use our Remove BG (PNG) studio right above, then click 'Save & Get Direct URL'.",
+      },
+    ],
+  },
+  {
+    slug: "amazon-shopify-meesho-image-urls",
+    badge: "E-Commerce Seller Studio",
+    title: "Amazon, Shopify & Meesho Image URL Studio",
+    metaTitle: "Amazon, Shopify & Meesho Product Image URLs + White BG Studio (CSV Ready)",
+    metaDescription:
+      "Prepare marketplace-compliant pure white (#FFFFFF) product photos, resize to exact Amazon/Flipkart/Meesho dimensions, and export bulk direct CDN URLs to Excel CSV.",
+    keywords: [
+      "amazon flat file image url generator",
+      "shopify bulk product image urls csv",
+      "meesho supplier image url link",
+      "flipkart seller image hosting csv",
+      "ecommerce product photo white background url",
+    ],
+    heroHeadline: "All-in-One Product Image Studio & CSV URL Host for Sellers",
+    heroSubheadline:
+      "Built specifically for Amazon, Shopify, Flipkart, and Meesho sellers: convert phone photos to pure #FFFFFF white studio shots, resize to exact rules, and export direct CSV image URLs.",
+    primaryCtaLabel: "Launch Seller Dashboard Free →",
+    liveStudioMode: "white-bg",
+    steps: [
+      {
+        num: "01",
+        title: "Clean Background to Pure #FFFFFF",
+        desc: "Drop any raw product photo in the studio above to isolate the item onto marketplace-approved pure white.",
+      },
+      {
+        num: "02",
+        title: "Resize to Exact Marketplace Rules",
+        desc: "Switch to Marketplace Resize for 1-click Amazon (2000×2000), Shopify (2048×2048), Flipkart (1500×1500), or Meesho (1000×1000).",
+      },
+      {
+        num: "03",
+        title: "Bulk Host & Export Excel CSV",
+        desc: "Save your product catalog in ImageShare and click 'Export CSV' to paste direct HTTPS image links directly into Seller Central or Shopify.",
+      },
+    ],
+    benefits: [
+      {
+        title: "Passes Marketplace Image Rejections",
+        desc: "Exact pure white #FFFFFF background and square aspect ratios prevent Amazon and Flipkart listing suppression.",
+      },
+      {
+        title: "Direct HTTPS URLs Crawlers Trust",
+        desc: "Hosted on Cloudflare R2 so Amazon Flat Files and Shopify CSV importers fetch every product photo on the first attempt.",
+      },
+      {
+        title: "Save Hours Every Catalog Launch",
+        desc: "Stop bouncing between Remove.bg, Photoshop, and slow ad-filled image hosts.",
+      },
+      {
+        title: "Affordable INR & USD Plans",
+        desc: "Start free (100 MB), upgrade to Pro (₹499/mo or $9/mo for 1 GB & unlimited HD removals) or Business (₹999/mo or $19/mo for 5 GB).",
+      },
+    ],
+    useCases: [
+      "Amazon Seller Central bulk inventory flat-file CSV image columns",
+      "Shopify CSV product import (`Image Src` direct URLs)",
+      "Meesho & Flipkart supplier catalog onboarding with pure white main images",
+      "WooCommerce & WhatsApp Business product catalogs",
+    ],
+    faqs: [
+      {
+        q: "Do these URLs work in Amazon flat files and Shopify CSV imports?",
+        a: "Yes. Every URL is a raw direct HTTPS Cloudflare R2 image link with zero redirect wrappers, so marketplace servers fetch them reliably.",
+      },
+      {
+        q: "How many product photos fit in the Pro (1 GB) and Business (5 GB) plans?",
+        a: "At an average optimized size of 300–500 KB per product photo, Pro (1 GB) comfortably hosts 2,000+ product photos and Business (5 GB) hosts 10,000+ photos.",
       },
     ],
   },

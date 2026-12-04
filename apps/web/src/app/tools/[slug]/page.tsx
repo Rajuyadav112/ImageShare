@@ -1,7 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
+import LiveToolStudio from "@/components/LiveToolStudio";
 import { SEO_TOOLS, SITE_URL, getSeoToolBySlug } from "@/lib/seo";
 
 type PageProps = {
@@ -43,7 +45,7 @@ export default async function SeoToolPage({ params }: PageProps) {
   if (!tool) notFound();
 
   const pageUrl = `${SITE_URL}/tools/${tool.slug}`;
-  const otherTools = SEO_TOOLS.filter((t) => t.slug !== tool.slug);
+  const otherTools = SEO_TOOLS.filter((t) => t.slug !== tool.slug).slice(0, 6);
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -52,7 +54,8 @@ export default async function SeoToolPage({ params }: PageProps) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: tool.title, item: pageUrl },
+          { "@type": "ListItem", position: 2, name: "Tools", item: `${SITE_URL}/tools` },
+          { "@type": "ListItem", position: 3, name: tool.title, item: pageUrl },
         ],
       },
       {
@@ -65,7 +68,7 @@ export default async function SeoToolPage({ params }: PageProps) {
         offers: {
           "@type": "Offer",
           price: "0",
-          priceCurrency: "INR",
+          priceCurrency: "USD",
         },
       },
       {
@@ -92,52 +95,53 @@ export default async function SeoToolPage({ params }: PageProps) {
       {/* Sticky Header */}
       <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 lg:px-12">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
-          <a href="/" className="shrink-0">
+          <Link href="/" className="shrink-0">
             <BrandLogo size="sm" showText />
-          </a>
+          </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-            <a href="/" className="hover:text-slate-900 transition-colors">
+            <Link href="/" className="hover:text-slate-900 transition-colors">
               Home
-            </a>
-            <a href="/pricing" className="hover:text-slate-900 transition-colors">
+            </Link>
+            <Link href="/tools" className="text-blue-600 font-semibold">
+              All Tools
+            </Link>
+            <Link href="/blog" className="hover:text-slate-900 transition-colors">
+              Guides
+            </Link>
+            <Link href="/pricing" className="hover:text-slate-900 transition-colors">
               Pricing
-            </a>
-            <a href="/tools/image-to-url" className="hover:text-slate-900 transition-colors">
-              Image to URL
-            </a>
-            <a href="/tools/remove-background" className="hover:text-slate-900 transition-colors">
-              Remove BG
-            </a>
-            <a href="/tools/white-background-maker" className="hover:text-slate-900 transition-colors">
-              White BG
-            </a>
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <a
+            <Link
               href="/login"
               className="hidden sm:inline-block px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900"
             >
               Sign In
-            </a>
-            <a
+            </Link>
+            <Link
               href="/signup"
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
             >
               Go to Dashboard →
-            </a>
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="py-14 sm:py-22 px-4 sm:px-8 lg:px-12 bg-gradient-to-b from-blue-50/60 via-white to-white border-b border-slate-100">
-        <div className="max-w-4xl mx-auto text-center flex flex-col items-center gap-5 sm:gap-6">
+      {/* Hero + LIVE Interactive Browser Studio */}
+      <section className="py-10 sm:py-16 px-4 sm:px-8 lg:px-12 bg-gradient-to-b from-blue-50/50 via-white to-white border-b border-slate-100">
+        <div className="max-w-4xl mx-auto text-center flex flex-col items-center gap-4 sm:gap-5 mb-8 sm:mb-10">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-500 flex items-center gap-2">
-            <a href="/" className="hover:text-blue-600">
+            <Link href="/" className="hover:text-blue-600">
               Home
-            </a>
+            </Link>
+            <span>/</span>
+            <Link href="/tools" className="hover:text-blue-600">
+              Tools
+            </Link>
             <span>/</span>
             <span className="text-slate-800 font-medium">{tool.title}</span>
           </nav>
@@ -154,29 +158,54 @@ export default async function SeoToolPage({ params }: PageProps) {
             {tool.heroSubheadline}
           </p>
 
-          <div className="flex flex-col sm:flex-row w-full sm:w-auto items-stretch sm:items-center justify-center gap-3 pt-2">
-            <a
-              href="/signup"
-              className="px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-semibold shadow-md shadow-blue-600/20 transition-all text-center"
-            >
-              {tool.primaryCtaLabel}
-            </a>
-            <a
-              href="/pricing"
-              className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm sm:text-base font-semibold transition-all text-center"
-            >
-              View Plans (Free / ₹499 / ₹999)
-            </a>
-          </div>
-
           <p className="text-xs text-slate-500 font-medium">
-            ✓ Free Plan Included &nbsp;•&nbsp; ✓ Zero Watermarks &nbsp;•&nbsp; ✓ Works on Phone &amp; Laptop
+            Free Plan Included &nbsp;•&nbsp; Zero Watermarks &nbsp;•&nbsp; Works on Phone &amp; Laptop
           </p>
+        </div>
+
+        {/* Embedded Interactive Browser Tool — Try Free, Sign In to Download or Share */}
+        <div className="max-w-4xl mx-auto">
+          <LiveToolStudio defaultMode={tool.liveStudioMode || "remove-bg"} compact />
         </div>
       </section>
 
+      {/* Optional Competitor Comparison Table (e.g. ImageShare vs ImgBB) */}
+      {tool.comparisonRows && tool.comparisonRows.length > 0 && (
+        <section className="py-14 sm:py-20 px-4 sm:px-8 lg:px-12 bg-slate-50 border-b border-slate-200">
+          <div className="max-w-5xl mx-auto">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-center mb-10">
+              {tool.comparisonTitle || `ImageShare vs ${tool.comparisonCompetitor}`}
+            </h2>
+            <div className="overflow-x-auto border border-slate-200 rounded-2xl bg-white shadow-xs">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    <th className="py-4 px-5 font-semibold text-slate-700">Feature</th>
+                    <th className="py-4 px-5 font-bold text-blue-700 bg-blue-50/50">ImageShare</th>
+                    <th className="py-4 px-5 font-semibold text-slate-500">
+                      {tool.comparisonCompetitor || "Competitor"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {tool.comparisonRows.map(([feature, us, them]) => (
+                    <tr key={feature} className="hover:bg-slate-50/60">
+                      <td className="py-3.5 px-5 font-medium text-slate-800">{feature}</td>
+                      <td className="py-3.5 px-5 font-semibold text-emerald-700 bg-blue-50/20">
+                        {us}
+                      </td>
+                      <td className="py-3.5 px-5 text-slate-500">{them}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* How It Works */}
-      <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 bg-white">
+      <section className="py-16 sm:py-22 px-4 sm:px-8 lg:px-12 bg-white">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -202,7 +231,7 @@ export default async function SeoToolPage({ params }: PageProps) {
       </section>
 
       {/* Benefits + Use Cases */}
-      <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 bg-slate-50/80 border-y border-slate-200/80">
+      <section className="py-16 sm:py-22 px-4 sm:px-8 lg:px-12 bg-slate-50/80 border-y border-slate-200/80">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
             {tool.benefits.map((b) => (
@@ -221,23 +250,25 @@ export default async function SeoToolPage({ params }: PageProps) {
             <ul className="flex flex-col gap-3 text-sm text-slate-300">
               {tool.useCases.map((uc) => (
                 <li key={uc} className="flex items-start gap-2.5">
-                  <span className="text-blue-400 font-bold mt-0.5">✓</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" className="text-blue-400 shrink-0 mt-0.5">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
                   <span className="leading-relaxed">{uc}</span>
                 </li>
               ))}
             </ul>
-            <a
+            <Link
               href="/signup"
               className="mt-3 w-full text-center py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors"
             >
-              Start Free Now →
-            </a>
+              {tool.primaryCtaLabel}
+            </Link>
           </div>
         </div>
       </section>
 
       {/* Structured FAQs */}
-      <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 bg-white">
+      <section className="py-16 sm:py-22 px-4 sm:px-8 lg:px-12 bg-white">
         <div className="max-w-3xl mx-auto">
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-center mb-10">
             {tool.title} — Frequently Asked Questions
@@ -256,15 +287,20 @@ export default async function SeoToolPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* Cross-Link Other Free Tools (Strong Internal SEO Graph!) */}
+      {/* Cross-Link Other Free Tools (Strong Internal SEO Graph) */}
       <section className="py-14 px-4 sm:px-8 lg:px-12 bg-slate-50 border-t border-slate-200">
         <div className="max-w-6xl mx-auto">
-          <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">
-            Explore More Free Tools on ImageShare
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <h2 className="text-xl font-bold text-slate-900">
+              Explore More Free Tools on ImageShare
+            </h2>
+            <Link href="/tools" className="text-xs font-semibold text-blue-600 hover:underline">
+              View All {SEO_TOOLS.length} Tools →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {otherTools.map((other) => (
-              <a
+              <Link
                 key={other.slug}
                 href={`/tools/${other.slug}`}
                 className="p-5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:shadow-sm transition-all flex flex-col gap-1.5"
@@ -272,7 +308,7 @@ export default async function SeoToolPage({ params }: PageProps) {
                 <span className="text-[11px] font-semibold text-blue-600">{other.badge}</span>
                 <span className="font-bold text-slate-900 text-sm">{other.title}</span>
                 <span className="text-xs text-slate-500 line-clamp-2">{other.metaDescription}</span>
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -283,11 +319,12 @@ export default async function SeoToolPage({ params }: PageProps) {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <span>© {new Date().getFullYear()} ImageShare (getimageshare.com). All rights reserved.</span>
           <div className="flex items-center gap-5">
-            <a href="/" className="hover:text-white">Home</a>
-            <a href="/pricing" className="hover:text-white">Pricing</a>
-            <a href="/privacy" className="hover:text-white">Privacy</a>
-            <a href="/terms" className="hover:text-white">Terms</a>
-            <a href="/contact" className="hover:text-white">Contact</a>
+            <Link href="/" className="hover:text-white">Home</Link>
+            <Link href="/tools" className="hover:text-white">Tools</Link>
+            <Link href="/blog" className="hover:text-white">Guides</Link>
+            <Link href="/pricing" className="hover:text-white">Pricing</Link>
+            <Link href="/privacy" className="hover:text-white">Privacy</Link>
+            <Link href="/contact" className="hover:text-white">Contact</Link>
           </div>
         </div>
       </footer>

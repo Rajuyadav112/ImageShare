@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { api } from "@/lib/api";
 import { startGoogleAuth } from "@/lib/googleAuth";
+import { consumePostAuthRedirect } from "@/lib/pendingAsset";
 import BrandLogo from "@/components/BrandLogo";
 
 export default function Signup() {
@@ -21,7 +22,7 @@ export default function Signup() {
     try {
       await api.signup(name, email, password, phone);
       await api.login(email, password);
-      window.location.href = "/dashboard";
+      window.location.href = consumePostAuthRedirect("/dashboard");
     } catch (error: unknown) {
       const msg =
         error instanceof Error ? error.message : "Registration failed. Email might already be in use.";

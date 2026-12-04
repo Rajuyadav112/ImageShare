@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { startGoogleAuth } from "@/lib/googleAuth";
+import { consumePostAuthRedirect } from "@/lib/pendingAsset";
 import BrandLogo from "@/components/BrandLogo";
 
 export default function Login() {
@@ -22,7 +23,7 @@ export default function Login() {
     setErrorMsg(null);
     try {
       await api.login(email, password);
-      window.location.href = "/dashboard";
+      window.location.href = consumePostAuthRedirect("/dashboard");
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Invalid email or password";
       setErrorMsg(msg);

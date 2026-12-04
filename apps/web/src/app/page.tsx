@@ -1,7 +1,9 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import PricingSection from "@/components/PricingSection";
 import BrandLogo from "@/components/BrandLogo";
+import LiveToolStudio from "@/components/LiveToolStudio";
 import { api } from "@/lib/api";
 
 const FAQS = [
@@ -178,17 +180,17 @@ export default function LandingPage() {
           </a>
 
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600">
+            <a href="#live-studio" className="hover:text-slate-900 transition-colors">
+              Try Live Studio
+            </a>
+            <Link href="/tools" className="hover:text-slate-900 transition-colors">
+              Free Tools
+            </Link>
+            <Link href="/blog" className="hover:text-slate-900 transition-colors">
+              Guides
+            </Link>
             <a href="#features" className="hover:text-slate-900 transition-colors">
               Features
-            </a>
-            <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-              How It Works
-            </a>
-            <a href="#benefits" className="hover:text-slate-900 transition-colors">
-              Benefits
-            </a>
-            <a href="#why-us" className="hover:text-slate-900 transition-colors">
-              Why Us
             </a>
             <a href="#pricing" className="hover:text-slate-900 transition-colors">
               Pricing
@@ -245,10 +247,10 @@ export default function LandingPage() {
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 flex flex-col gap-2 shadow-lg">
             {[
+              { href: "#live-studio", label: "Try Live Studio" },
+              { href: "/tools", label: "All Free Tools" },
+              { href: "/blog", label: "Guides & Blog" },
               { href: "#features", label: "Features" },
-              { href: "#how-it-works", label: "How It Works" },
-              { href: "#benefits", label: "Benefits" },
-              { href: "#why-us", label: "Why ImageShare" },
               { href: "#pricing", label: "Pricing" },
               { href: "#faqs", label: "FAQs" },
             ].map((link) => (
@@ -479,6 +481,27 @@ export default function LandingPage() {
               <span className="text-xs sm:text-sm text-slate-500 font-medium">{stat.label}</span>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* INTERACTIVE LIVE BROWSER STUDIO (TRY FREE ON LANDING PAGE -> SIGN IN TO DOWNLOAD / SHARE) */}
+      <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 bg-white border-b border-slate-200/80">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold tracking-wide mb-3">
+              TRY LIVE RIGHT NOW
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              Test our browser image studio with your own photo
+            </h2>
+            <p className="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">
+              Remove backgrounds, apply pure #FFFFFF e-commerce white, compress to WebP, or resize
+              for Amazon, Flipkart &amp; Meesho right here — then sign in free to download HD or
+              get a permanent share URL.
+            </p>
+          </div>
+
+          <LiveToolStudio defaultMode="remove-bg" />
         </div>
       </section>
 
@@ -821,31 +844,40 @@ export default function LandingPage() {
 
           <div className="flex flex-col gap-2.5 text-sm">
             <h4 className="text-white font-semibold mb-1">Free Tools</h4>
-            <a href="/tools/image-to-url" className="hover:text-white transition-colors">
+            <Link href="/tools" className="hover:text-white transition-colors">
+              All Free Tools
+            </Link>
+            <Link href="/tools/image-to-url" className="hover:text-white transition-colors">
               Image to URL
-            </a>
-            <a href="/tools/remove-background" className="hover:text-white transition-colors">
+            </Link>
+            <Link href="/tools/remove-background" className="hover:text-white transition-colors">
               AI BG Remover
-            </a>
-            <a href="/tools/white-background-maker" className="hover:text-white transition-colors">
+            </Link>
+            <Link href="/tools/white-background-maker" className="hover:text-white transition-colors">
               White BG Maker
-            </a>
-            <a href="/tools/bulk-image-urls-csv" className="hover:text-white transition-colors">
-              Bulk URLs to CSV
-            </a>
+            </Link>
+            <Link href="/tools/image-compressor" className="hover:text-white transition-colors">
+              Image Compressor
+            </Link>
+            <Link href="/tools/image-resizer" className="hover:text-white transition-colors">
+              Marketplace Resizer
+            </Link>
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
-            <h4 className="text-white font-semibold mb-1">Product</h4>
-            <a href="#features" className="hover:text-white transition-colors">
-              Features
-            </a>
-            <a href="#benefits" className="hover:text-white transition-colors">
-              Benefits
-            </a>
-            <a href="/pricing" className="hover:text-white transition-colors">
-              Pricing
-            </a>
+            <h4 className="text-white font-semibold mb-1">Resources</h4>
+            <Link href="/blog" className="hover:text-white transition-colors">
+              Guides &amp; Blog
+            </Link>
+            <Link href="/tools/imgbb-alternative" className="hover:text-white transition-colors">
+              ImageShare vs ImgBB
+            </Link>
+            <Link href="/tools/bulk-image-urls-csv" className="hover:text-white transition-colors">
+              Bulk URLs to CSV
+            </Link>
+            <Link href="/pricing" className="hover:text-white transition-colors">
+              Pricing Plans
+            </Link>
             <a href="#faqs" className="hover:text-white transition-colors">
               FAQs
             </a>
