@@ -233,5 +233,25 @@ def refresh_token(refresh_request: RefreshTokenRequest, auth_service: AuthServic
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
-    return current_user
+    tier = (current_user.tier or "FREE").upper()
+    if current_user.is_superadmin or tier == "BUSINESS":
+        base_limit = settings.BUSINESS_STORAGE_LIMIT_BYTES
+    elif tier == "PRO":
+        base_limit = settings.PRO_STORAGE_LIMIT_BYTES
+    else:
+        base_limit = settings.FREE_STORAGE_LIMIT_BYTES
+    extra_bytes = max(0, int(getattr(current_user, "extra_storage_bytes", 0) or 0))
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        name=current_user.name,
+        phone=current_user.phone,
+        tier=current_user.tier,
+        storage_used=current_user.storage_used,
+        extra_storage_bytes=extra_bytes,
+        storage_limit_bytes=base_limit + extra_bytes,
+        is_active=current_user.is_active,
+        is_superadmin=current_user.is_superadmin,
+        created_at=current_user.created_at,
+    )
 

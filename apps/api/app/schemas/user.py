@@ -21,6 +21,8 @@ class UserResponse(BaseModel):
     phone: Optional[str] = None
     tier: str
     storage_used: int
+    extra_storage_bytes: int = 0
+    storage_limit_bytes: Optional[int] = None
     is_active: bool
     is_superadmin: bool
     created_at: Optional[datetime] = None

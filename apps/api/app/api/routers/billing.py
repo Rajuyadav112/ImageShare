@@ -58,6 +58,10 @@ def _get_product_id(plan: str, billing_cycle: str) -> Optional[str]:
         ("PRO", "yearly"): settings.DODO_PRODUCT_PRO_YEARLY or settings.DODO_PRODUCT_PRO_MONTHLY,
         ("BUSINESS", "monthly"): settings.DODO_PRODUCT_BUSINESS_MONTHLY,
         ("BUSINESS", "yearly"): settings.DODO_PRODUCT_BUSINESS_YEARLY or settings.DODO_PRODUCT_BUSINESS_MONTHLY,
+        ("ADDON_1GB", "monthly"): settings.DODO_PRODUCT_ADDON_1GB,
+        ("ADDON_1GB", "yearly"): settings.DODO_PRODUCT_ADDON_1GB,
+        ("ADDON_5GB", "monthly"): settings.DODO_PRODUCT_ADDON_5GB,
+        ("ADDON_5GB", "yearly"): settings.DODO_PRODUCT_ADDON_5GB,
     }
     pid = mapping.get((plan_u, cycle_l))
     return pid.strip() if pid and pid.strip() else None
@@ -118,6 +122,8 @@ def get_billing_config():
         "plans_available": {
             "PRO": bool(_get_product_id("PRO", "monthly")),
             "BUSINESS": bool(_get_product_id("BUSINESS", "monthly")),
+            "ADDON_1GB": bool(_get_product_id("ADDON_1GB", "monthly")),
+            "ADDON_5GB": bool(_get_product_id("ADDON_5GB", "monthly")),
         },
     }
 
@@ -139,8 +145,8 @@ async def create_checkout_session(
 
     plan = payload.plan.strip().upper()
     cycle = payload.billing_cycle.strip().lower()
-    if plan not in ("PRO", "BUSINESS"):
-        raise AuraException("Invalid plan selected. Choose PRO or BUSINESS.", status.HTTP_400_BAD_REQUEST)
+    if plan not in ("PRO", "BUSINESS", "ADDON_1GB", "ADDON_5GB"):
+        raise AuraException("Invalid plan selected.", status.HTTP_400_BAD_REQUEST)
     if cycle not in ("monthly", "yearly"):
         raise AuraException("Invalid billing cycle. Choose monthly or yearly.", status.HTTP_400_BAD_REQUEST)
 
@@ -160,6 +166,8 @@ async def create_checkout_session(
     frontend_base = settings.FRONTEND_URL.rstrip("/")
     return_url = f"{frontend_base}/dashboard?payment=success&plan={plan}"
 
+    addon_gb = "1" if plan == "ADDON_1GB" else ("5" if plan == "ADDON_5GB" else "")
+
     request_body = {
         "product_cart": [
             {
@@ -176,6 +184,7 @@ async def create_checkout_session(
             "user_email": current_user.email,
             "target_tier": plan,
             "billing_cycle": cycle,
+            "addon_gb": addon_gb,
         },
         "return_url": return_url,
     }
@@ -246,8 +255,8 @@ def create_upgrade_request(
     plan = payload.plan.strip().upper()
     cycle = payload.billing_cycle.strip().lower()
     currency = payload.currency.strip().upper()
-    if plan not in ("PRO", "BUSINESS"):
-        raise AuraException("Invalid plan selected. Choose PRO or BUSINESS.", status.HTTP_400_BAD_REQUEST)
+    if plan not in ("PRO", "BUSINESS", "ADDON_1GB", "ADDON_5GB"):
+        raise AuraException("Invalid plan or storage add-on selected.", status.HTTP_400_BAD_REQUEST)
     if cycle not in ("monthly", "yearly"):
         cycle = "monthly"
     if currency not in ("INR", "USD"):
@@ -337,13 +346,25 @@ async def dodo_payments_webhook(
     if not user and user_email:
         user = session.exec(select(User).where(User.email == user_email)).first()
 
-    # Determine tier from product_id / product_cart if metadata wasn't attached
-    if target_tier not in ("PRO", "BUSINESS"):
-        pid = str(data.get("product_id") or "")
-        if not pid and isinstance(data.get("product_cart"), list) and data["product_cart"]:
-            first_item = data["product_cart"][0]
-            if isinstance(first_item, dict):
-                pid = str(first_item.get("product_id") or "")
+    # Determine tier or storage add-on from product_id / product_cart if metadata wasn't attached
+    addon_gb_raw = str(metadata.get("addon_gb") or "").strip()
+    addon_gb_int = int(addon_gb_raw) if addon_gb_raw.isdigit() else 0
+
+    pid = str(data.get("product_id") or "")
+    if not pid and isinstance(data.get("product_cart"), list) and data["product_cart"]:
+        first_item = data["product_cart"][0]
+        if isinstance(first_item, dict):
+            pid = str(first_item.get("product_id") or "")
+
+    if addon_gb_int == 0:
+        if target_tier == "ADDON_1GB" or (pid and settings.DODO_PRODUCT_ADDON_1GB and pid == settings.DODO_PRODUCT_ADDON_1GB.strip()):
+            addon_gb_int = 1
+            target_tier = "ADDON_1GB"
+        elif target_tier == "ADDON_5GB" or (pid and settings.DODO_PRODUCT_ADDON_5GB and pid == settings.DODO_PRODUCT_ADDON_5GB.strip()):
+            addon_gb_int = 5
+            target_tier = "ADDON_5GB"
+
+    if addon_gb_int == 0 and target_tier not in ("PRO", "BUSINESS"):
         business_ids = {
             p.strip()
             for p in (settings.DODO_PRODUCT_BUSINESS_MONTHLY, settings.DODO_PRODUCT_BUSINESS_YEARLY)
@@ -353,12 +374,32 @@ async def dodo_payments_webhook(
 
     tx_status = "received"
 
+    # Idempotency check so retried webhooks never double-credit storage add-ons
+    already_processed = False
+    if external_id:
+        existing_tx = session.exec(
+            select(BillingTransaction).where(
+                BillingTransaction.external_id == external_id,
+                BillingTransaction.event_type == event_type,
+                BillingTransaction.status.in_(("succeeded", "cancelled")),
+            )
+        ).first()
+        already_processed = existing_tx is not None
+
     if event_type in ("subscription.active", "subscription.renewed", "payment.succeeded"):
         tx_status = "succeeded"
-        if user:
-            user.tier = target_tier
-            session.add(user)
-            logger.info("dodo_user_upgraded", user_id=user.id, tier=target_tier, event=event_type)
+        if user and not already_processed:
+            if addon_gb_int > 0:
+                if event_type in ("subscription.active", "payment.succeeded"):
+                    user.extra_storage_bytes = max(0, int(user.extra_storage_bytes or 0)) + (
+                        addon_gb_int * 1024 * 1024 * 1024
+                    )
+                    session.add(user)
+                    logger.info("dodo_storage_addon_credited", user_id=user.id, addon_gb=addon_gb_int, event=event_type)
+            else:
+                user.tier = target_tier
+                session.add(user)
+                logger.info("dodo_user_upgraded", user_id=user.id, tier=target_tier, event=event_type)
             background_tasks.add_task(
                 email_service.send_owner_alert,
                 f"[ImageShare] Paid Upgrade: {target_tier} — {user.email}",
@@ -366,7 +407,7 @@ async def dodo_payments_webhook(
                 {
                     "User Name": user.name or "N/A",
                     "User Email": user.email,
-                    "Upgraded Tier": target_tier,
+                    "Product": f"+{addon_gb_int} GB Extra Storage" if addon_gb_int > 0 else target_tier,
                     "Billing Cycle": billing_cycle,
                     "Dodo Event": event_type,
                 },
@@ -375,10 +416,18 @@ async def dodo_payments_webhook(
 
     elif event_type in ("subscription.cancelled", "subscription.expired", "subscription.failed"):
         tx_status = "cancelled"
-        if user and not user.is_superadmin:
-            user.tier = "FREE"
-            session.add(user)
-            logger.info("dodo_user_downgraded", user_id=user.id, event=event_type)
+        if user and not already_processed:
+            if addon_gb_int > 0:
+                user.extra_storage_bytes = max(
+                    0,
+                    int(user.extra_storage_bytes or 0) - (addon_gb_int * 1024 * 1024 * 1024),
+                )
+                session.add(user)
+                logger.info("dodo_storage_addon_removed", user_id=user.id, addon_gb=addon_gb_int, event=event_type)
+            elif not user.is_superadmin:
+                user.tier = "FREE"
+                session.add(user)
+                logger.info("dodo_user_downgraded", user_id=user.id, event=event_type)
 
     tx = BillingTransaction(
         user_id=user.id if user else None,

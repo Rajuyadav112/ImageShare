@@ -421,6 +421,21 @@ export const api = {
     return await res.json();
   },
 
+  adminUpdateExtraStorage: async (user_id: string, delta_gb: number, reset = false) => {
+    const res = await fetch(
+      `${API_BASE_URL}/admin/users/${encodeURIComponent(user_id)}/extra-storage`,
+      {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ delta_gb, reset }),
+      }
+    );
+    if (!res.ok) {
+      await handleApiError(res, "Failed to update extra storage");
+    }
+    return await res.json();
+  },
+
   adminGetStats: async () => {
     const res = await fetch(`${API_BASE_URL}/admin/stats`, {
       headers: getAuthHeaders(),
@@ -479,7 +494,7 @@ export const api = {
   },
 
   submitUpgradeRequest: async (
-    plan: "PRO" | "BUSINESS",
+    plan: "PRO" | "BUSINESS" | "ADDON_1GB" | "ADDON_5GB",
     billing_cycle: "monthly" | "yearly",
     currency: "INR" | "USD",
     contact_note?: string
@@ -495,7 +510,10 @@ export const api = {
     return await res.json();
   },
 
-  createCheckoutSession: async (plan: "PRO" | "BUSINESS", billing_cycle: "monthly" | "yearly") => {
+  createCheckoutSession: async (
+    plan: "PRO" | "BUSINESS" | "ADDON_1GB" | "ADDON_5GB",
+    billing_cycle: "monthly" | "yearly"
+  ) => {
     const res = await fetch(`${API_BASE_URL}/billing/checkout`, {
       method: "POST",
       headers: getAuthHeaders(),

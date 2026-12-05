@@ -23,16 +23,17 @@ def get_my_analytics(
     total_uploads = len(images)
     total_bytes = sum(img.size for img in images)
 
-    # Storage limit based on tier
+    # Storage limit based on tier + any extra storage add-on packs
     tier = (current_user.tier or "FREE").upper()
+    extra_bytes = max(0, int(getattr(current_user, "extra_storage_bytes", 0) or 0))
     if current_user.is_superadmin or tier == "BUSINESS":
-        storage_limit = settings.BUSINESS_STORAGE_LIMIT_BYTES
+        storage_limit = settings.BUSINESS_STORAGE_LIMIT_BYTES + extra_bytes
         ai_quota_total = 5000
     elif tier == "PRO":
-        storage_limit = settings.PRO_STORAGE_LIMIT_BYTES
+        storage_limit = settings.PRO_STORAGE_LIMIT_BYTES + extra_bytes
         ai_quota_total = 1000
     else:
-        storage_limit = settings.FREE_STORAGE_LIMIT_BYTES
+        storage_limit = settings.FREE_STORAGE_LIMIT_BYTES + extra_bytes
         ai_quota_total = 3
 
     # Build real 7-day upload history

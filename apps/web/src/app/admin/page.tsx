@@ -12,6 +12,7 @@ type UserRecord = {
   phone?: string | null;
   tier: string;
   storage_used: number;
+  extra_storage_bytes?: number;
   is_active: boolean;
   is_superadmin: boolean;
   created_at?: string | null;
@@ -138,7 +139,18 @@ export default function AdminDashboard() {
         prev.map((r) => (r.id === req.id ? { ...r, status: "approved" } : r))
       );
       setUsers((prev) =>
-        prev.map((u) => (u.id === req.user_id ? { ...u, tier: res.new_tier } : u))
+        prev.map((u) =>
+          u.id === req.user_id
+            ? {
+                ...u,
+                tier: res.new_tier ?? u.tier,
+                extra_storage_bytes:
+                  typeof res.extra_storage_bytes === "number"
+                    ? res.extra_storage_bytes
+                    : u.extra_storage_bytes,
+              }
+            : u
+        )
       );
       setStats((prev) =>
         prev
@@ -187,6 +199,21 @@ export default function AdminDashboard() {
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, tier: updatedUser.tier } : u));
     } catch (err: any) {
       alert(err.message || "Failed to update tier.");
+    }
+  };
+
+  const handleExtraStorageChange = async (userId: string, deltaGb: number, reset = false) => {
+    try {
+      const updatedUser = await api.adminUpdateExtraStorage(userId, deltaGb, reset);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === userId
+            ? { ...u, extra_storage_bytes: updatedUser.extra_storage_bytes ?? 0 }
+            : u
+        )
+      );
+    } catch (err: any) {
+      alert(err.message || "Failed to update extra storage.");
     }
   };
 
@@ -551,9 +578,43 @@ export default function AdminDashboard() {
                           )}
                         </td>
                         
-                        {/* Storage bytes */}
-                        <td className="px-6 py-4 font-mono text-slate-600">
-                          {formatBytes(user.storage_used)}
+                        {/* Storage bytes + Quick Extra Storage Add-On Controls */}
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-1.5">
+                            <span className="font-mono text-slate-700 font-semibold">
+                              {formatBytes(user.storage_used)}
+                            </span>
+                            {(user.extra_storage_bytes || 0) > 0 && (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded self-start">
+                                +{Math.round((user.extra_storage_bytes || 0) / (1024 * 1024 * 1024))} GB Add-On
+                              </span>
+                            )}
+                            <div className="flex items-center gap-1 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleExtraStorageChange(user.id, 1)}
+                                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 text-[10px] font-semibold cursor-pointer"
+                              >
+                                +1GB
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleExtraStorageChange(user.id, 5)}
+                                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 text-[10px] font-semibold cursor-pointer"
+                              >
+                                +5GB
+                              </button>
+                              {(user.extra_storage_bytes || 0) > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleExtraStorageChange(user.id, 0, true)}
+                                  className="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-semibold cursor-pointer"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         
                         {/* Active/Banned Toggle + Permanent Delete */}

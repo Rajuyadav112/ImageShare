@@ -10,6 +10,7 @@ class UserBase(SQLModel):
     phone: Optional[str] = None
     tier: str = "FREE"
     storage_used: int = 0
+    extra_storage_bytes: int = 0
     is_active: bool = True
     is_verified: bool = False
     is_superadmin: bool = False

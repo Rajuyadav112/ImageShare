@@ -25,6 +25,11 @@ class UserStatusUpdateRequest(BaseModel):
 class UserTierUpdateRequest(BaseModel):
     tier: str
 
+
+class ExtraStorageUpdateRequest(BaseModel):
+    delta_gb: int = 0
+    reset: bool = False
+
 class UpgradeRequestResponse(BaseModel):
     id: str
     user_id: str
@@ -143,6 +148,32 @@ def update_user_tier(
         raise HTTPException(status_code=404, detail="User not found")
         
     user.tier = tier_upper
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.put("/users/{user_id}/extra-storage", response_model=UserResponse)
+def update_user_extra_storage(
+    user_id: str,
+    payload: ExtraStorageUpdateRequest,
+    session: Session = Depends(get_session),
+    current_admin = Depends(get_current_superadmin),
+):
+    """Grant (+1 GB / +5 GB) or reset extra storage add-on bytes for a user."""
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if payload.reset:
+        user.extra_storage_bytes = 0
+    else:
+        if payload.delta_gb < -100 or payload.delta_gb > 100:
+            raise HTTPException(status_code=400, detail="delta_gb must be between -100 and 100")
+        current_extra = int(getattr(user, "extra_storage_bytes", 0) or 0)
+        user.extra_storage_bytes = max(0, current_extra + (payload.delta_gb * 1024 * 1024 * 1024))
+
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -274,15 +305,25 @@ def approve_upgrade_request(
         raise HTTPException(status_code=404, detail="User not found")
 
     plan = req_row.requested_plan.upper()
-    if plan not in ("PRO", "BUSINESS"):
-        plan = "PRO"
+    if plan == "ADDON_1GB":
+        user.extra_storage_bytes = max(0, int(user.extra_storage_bytes or 0)) + (1 * 1024 * 1024 * 1024)
+    elif plan == "ADDON_5GB":
+        user.extra_storage_bytes = max(0, int(user.extra_storage_bytes or 0)) + (5 * 1024 * 1024 * 1024)
+    else:
+        if plan not in ("PRO", "BUSINESS"):
+            plan = "PRO"
+        user.tier = plan
 
-    user.tier = plan
     req_row.status = "approved"
     session.add(user)
     session.add(req_row)
     session.commit()
-    return {"status": "approved", "user_id": user.id, "new_tier": user.tier}
+    return {
+        "status": "approved",
+        "user_id": user.id,
+        "new_tier": user.tier,
+        "extra_storage_bytes": int(user.extra_storage_bytes or 0),
+    }
 
 
 @router.post("/upgrade-requests/{request_id}/dismiss")

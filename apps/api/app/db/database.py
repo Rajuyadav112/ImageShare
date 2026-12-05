@@ -46,12 +46,16 @@ def _run_safe_migrations():
     """Idempotent additive column migrations so live Supabase Postgres never crashes on new fields."""
     with engine.begin() as conn:
         if database_url.startswith("sqlite"):
-            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(image)")).fetchall()}
-            if "folder_id" not in cols:
+            img_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(image)")).fetchall()}
+            if "folder_id" not in img_cols:
                 conn.execute(text("ALTER TABLE image ADD COLUMN folder_id VARCHAR"))
+            user_cols = {row[1] for row in conn.execute(text('PRAGMA table_info("user")')).fetchall()}
+            if "extra_storage_bytes" not in user_cols:
+                conn.execute(text('ALTER TABLE "user" ADD COLUMN extra_storage_bytes BIGINT NOT NULL DEFAULT 0'))
         else:
             conn.execute(text("ALTER TABLE image ADD COLUMN IF NOT EXISTS folder_id VARCHAR"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_image_folder_id ON image (folder_id)"))
+            conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS extra_storage_bytes BIGINT NOT NULL DEFAULT 0'))
 
 
 def init_db():

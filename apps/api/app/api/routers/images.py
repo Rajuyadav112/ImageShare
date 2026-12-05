@@ -39,10 +39,24 @@ def get_storage_service() -> StorageService:
 def get_user_storage_limit(user: User) -> int:
     tier = (user.tier or "FREE").upper()
     if user.is_superadmin or tier == "BUSINESS":
-        return settings.BUSINESS_STORAGE_LIMIT_BYTES
+        base_limit = settings.BUSINESS_STORAGE_LIMIT_BYTES
+    elif tier == "PRO":
+        base_limit = settings.PRO_STORAGE_LIMIT_BYTES
+    else:
+        base_limit = settings.FREE_STORAGE_LIMIT_BYTES
+    extra = max(0, int(getattr(user, "extra_storage_bytes", 0) or 0))
+    return base_limit + extra
+
+
+def _quota_exceeded_message(user: User, storage_limit: int) -> str:
+    limit_mb = int(storage_limit / (1024 * 1024))
+    limit_label = f"{limit_mb / 1024:.1f} GB".replace(".0 ", " ") if limit_mb >= 1024 else f"{limit_mb} MB"
+    tier = (user.tier or "FREE").upper()
+    if tier == "FREE":
+        return f"Storage quota reached ({limit_label} limit). Delete unused images, add +1 GB extra storage, or upgrade to Pro."
     if tier == "PRO":
-        return settings.PRO_STORAGE_LIMIT_BYTES
-    return settings.FREE_STORAGE_LIMIT_BYTES
+        return f"Storage quota reached ({limit_label} limit). Delete unused images, add +1 GB / +5 GB extra storage, or upgrade to Business (5 GB)."
+    return f"Storage quota reached ({limit_label} limit). Delete unused images or add a +5 GB extra storage pack."
 
 
 def _is_paid_tier(user: User) -> bool:
@@ -221,9 +235,8 @@ def get_presigned_url(
     # Enforce total storage quota before issuing upload URL
     storage_limit = get_user_storage_limit(current_user)
     if (current_user.storage_used + payload.size) > storage_limit:
-        limit_mb = int(storage_limit / (1024 * 1024))
         raise AuraException(
-            f"Storage quota exceeded ({limit_mb}MB limit). Delete old images or upgrade to PRO.",
+            _quota_exceeded_message(current_user, storage_limit),
             status.HTTP_403_FORBIDDEN,
         )
 
@@ -253,9 +266,8 @@ def confirm_upload(
     file_size = max(0, request.size or 0)
     storage_limit = get_user_storage_limit(current_user)
     if (current_user.storage_used + file_size) > storage_limit:
-        limit_mb = int(storage_limit / (1024 * 1024))
         raise AuraException(
-            f"Storage quota exceeded ({limit_mb}MB limit).",
+            _quota_exceeded_message(current_user, storage_limit),
             status.HTTP_403_FORBIDDEN,
         )
 
@@ -458,9 +470,8 @@ def replace_image_presign(
     size_delta = max(0, payload.size - (image.size or 0))
     storage_limit = get_user_storage_limit(current_user)
     if (current_user.storage_used + size_delta) > storage_limit:
-        limit_mb = int(storage_limit / (1024 * 1024))
         raise AuraException(
-            f"Storage quota exceeded ({limit_mb}MB limit).",
+            _quota_exceeded_message(current_user, storage_limit),
             status.HTTP_403_FORBIDDEN,
         )
 

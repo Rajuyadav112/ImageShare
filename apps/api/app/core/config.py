@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     DODO_PRODUCT_PRO_YEARLY: Optional[str] = None
     DODO_PRODUCT_BUSINESS_MONTHLY: Optional[str] = None
     DODO_PRODUCT_BUSINESS_YEARLY: Optional[str] = None
+    DODO_PRODUCT_ADDON_1GB: Optional[str] = None
+    DODO_PRODUCT_ADDON_5GB: Optional[str] = None
     
     class Config:
         env_file = ".env"

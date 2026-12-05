@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-export type PricingPlanId = "FREE" | "PRO" | "BUSINESS";
+export type PricingPlanId = "FREE" | "PRO" | "BUSINESS" | "ADDON_1GB" | "ADDON_5GB";
 
 type PricingSectionProps = {
   isLoggedIn: boolean;
@@ -10,6 +10,51 @@ type PricingSectionProps = {
   userEmail?: string;
   compactHeader?: boolean;
 };
+
+type SelectableOption = {
+  id: PricingPlanId;
+  name: string;
+  inrMonthly: number;
+  inrYearly: number;
+  usdMonthly: number;
+  usdYearly: number;
+  features: string[];
+};
+
+const STORAGE_ADDONS: (SelectableOption & { tagline: string; badge: string })[] = [
+  {
+    id: "ADDON_1GB",
+    name: "+1 GB Extra Storage",
+    tagline: "Stacks directly onto your Free, Pro, or Business quota (~2,500+ extra product photos).",
+    badge: "Flexible Top-Up",
+    inrMonthly: 149,
+    inrYearly: 149,
+    usdMonthly: 2,
+    usdYearly: 2,
+    features: [
+      "+1 GB Permanent Cloudflare R2 Storage",
+      "Stacks on top of your existing subscription",
+      "Existing links stay live forever — zero downtime",
+      "Cancel add-on anytime",
+    ],
+  },
+  {
+    id: "ADDON_5GB",
+    name: "+5 GB Extra Storage",
+    tagline: "Built for growing catalogs and agencies that need massive high-speed CDN capacity.",
+    badge: "Best Add-On Value",
+    inrMonthly: 499,
+    inrYearly: 499,
+    usdMonthly: 7,
+    usdYearly: 7,
+    features: [
+      "+5 GB Permanent Cloudflare R2 Storage",
+      "Stacks cleanly on Pro or Business plans",
+      "Ideal for 10,000+ SKU e-commerce catalogs",
+      "Zero bandwidth or egress charges",
+    ],
+  },
+];
 
 const PLANS = [
   {
@@ -88,9 +133,10 @@ export default function PricingSection({
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [plansAvailable, setPlansAvailable] = useState<Record<string, boolean>>({});
   const [loadingPlanId, setLoadingPlanId] = useState<PricingPlanId | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<(typeof PLANS)[number] | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<SelectableOption | null>(null);
   const [requestSubmitted, setRequestSubmitted] = useState(false);
   const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -114,11 +160,14 @@ export default function PricingSection({
         if (cfg && cfg.payments_enabled) {
           setPaymentsEnabled(true);
         }
+        if (cfg && cfg.plans_available) {
+          setPlansAvailable(cfg.plans_available);
+        }
       })
       .catch(() => {});
   }, []);
 
-  const getPrice = (plan: (typeof PLANS)[number]) => {
+  const getPrice = (plan: SelectableOption) => {
     if (currency === "INR") {
       return billing === "monthly" ? plan.inrMonthly : plan.inrYearly;
     }
@@ -127,7 +176,7 @@ export default function PricingSection({
 
   const symbol = currency === "INR" ? "₹" : "$";
 
-  const handlePlanAction = async (plan: (typeof PLANS)[number]) => {
+  const handlePlanAction = async (plan: SelectableOption) => {
     setCheckoutError(null);
 
     if (!isLoggedIn) {
@@ -139,11 +188,14 @@ export default function PricingSection({
       return;
     }
 
-    // If Dodo Payments is active on the backend, redirect directly to secure hosted checkout
-    if (paymentsEnabled) {
+    const isAddon = plan.id === "ADDON_1GB" || plan.id === "ADDON_5GB";
+    const canCheckoutOnline = paymentsEnabled && (!isAddon || Boolean(plansAvailable[plan.id]));
+
+    // If Dodo Payments is active on the backend for this product, redirect directly to checkout
+    if (canCheckoutOnline) {
       setLoadingPlanId(plan.id);
       try {
-        const res = await api.createCheckoutSession(plan.id, billing);
+        const res = await api.createCheckoutSession(plan.id, isAddon ? "monthly" : billing);
         if (res.checkout_url) {
           window.location.href = res.checkout_url;
           return;
@@ -166,11 +218,13 @@ export default function PricingSection({
   };
 
   const handleSubmitUpgradeRequest = async () => {
-    if (!selectedPlan || (selectedPlan.id !== "PRO" && selectedPlan.id !== "BUSINESS")) return;
+    if (!selectedPlan || selectedPlan.id === "FREE") return;
     setRequestSubmitting(true);
     setRequestError(null);
     try {
-      await api.submitUpgradeRequest(selectedPlan.id, billing, currency, contactNote);
+      const cycle =
+        selectedPlan.id === "ADDON_1GB" || selectedPlan.id === "ADDON_5GB" ? "monthly" : billing;
+      await api.submitUpgradeRequest(selectedPlan.id, cycle, currency, contactNote);
       setRequestSubmitted(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Could not submit request. Please try again.";
@@ -404,6 +458,70 @@ export default function PricingSection({
           })}
         </div>
 
+        {/* Extra Storage Add-On Packs */}
+        <div
+          id="storage-addons"
+          className="w-full mt-10 sm:mt-14 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                EXTRA STORAGE ADD-ONS
+              </span>
+              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
+                Need extra storage without changing your plan?
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Stack extra Cloudflare R2 cloud storage directly onto your existing Free, Pro, or
+                Business quota anytime.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {STORAGE_ADDONS.map((addon) => {
+              const price = currency === "INR" ? addon.inrMonthly : addon.usdMonthly;
+              const isBusy = loadingPlanId === addon.id;
+              return (
+                <div
+                  key={addon.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 flex flex-col justify-between gap-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-base sm:text-lg font-bold text-slate-900">{addon.name}</h4>
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                        {addon.badge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{addon.tagline}</p>
+                    <div className="mt-4 flex items-baseline gap-1">
+                      <span className="text-3xl font-extrabold text-slate-900">
+                        {symbol}
+                        {price}
+                      </span>
+                      <span className="text-xs font-medium text-slate-500">/ month</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handlePlanAction(addon)}
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isBusy
+                      ? "Opening Secure Checkout..."
+                      : isLoggedIn
+                      ? `Add ${addon.name.replace(" Extra Storage", "")}`
+                      : `Get ${addon.name}`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Global Payment Methods Trust Line */}
         <p className="mt-8 text-center text-xs text-slate-500 font-medium inline-flex items-center justify-center gap-1.5 flex-wrap">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-slate-500 shrink-0">
@@ -430,14 +548,16 @@ export default function PricingSection({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-                  Plan Upgrade
+                  {selectedPlan.id.startsWith("ADDON_") ? "Storage Add-On" : "Plan Upgrade"}
                 </span>
                 <h3 className="text-xl font-bold text-slate-900 mt-2.5">
-                  Upgrade to {selectedPlan.name} Plan
+                  {selectedPlan.id.startsWith("ADDON_")
+                    ? selectedPlan.name
+                    : `Upgrade to ${selectedPlan.name} Plan`}
                 </h3>
                 <p className="text-sm text-slate-500 mt-1">
                   {symbol}
-                  {billing === "monthly"
+                  {selectedPlan.id.startsWith("ADDON_") || billing === "monthly"
                     ? `${getPrice(selectedPlan)} / month`
                     : `${getPrice(selectedPlan) * 12} / year`}
                 </p>
