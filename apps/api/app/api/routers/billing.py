@@ -67,6 +67,28 @@ def _get_product_id(plan: str, billing_cycle: str) -> Optional[str]:
     return pid.strip() if pid and pid.strip() else None
 
 
+def _validate_addon_eligibility(user: User, plan: str) -> None:
+    """Storage add-ons are strictly for active Pro/Business subscribers (prevents Free users bypassing Pro)."""
+    if plan not in ("ADDON_1GB", "ADDON_5GB"):
+        return
+    tier = (user.tier or "FREE").upper()
+    if not (user.is_superadmin or tier in ("PRO", "BUSINESS")):
+        raise AuraException(
+            "Extra Storage Add-Ons are exclusive to Pro and Business subscribers. Upgrade to Pro (₹499/mo) first.",
+            status.HTTP_403_FORBIDDEN,
+        )
+    if tier == "PRO" and not user.is_superadmin:
+        if plan == "ADDON_5GB":
+            raise AuraException(
+                "Need +5 GB? Upgrade to Business (₹999/mo) for 5 GB storage plus exclusive Business tools.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        current_extra_gb = int((user.extra_storage_bytes or 0) // (1024 * 1024 * 1024))
+        if current_extra_gb >= 2:
+            raise AuraException(
+                "Pro supports up to +2 GB in storage add-ons (3 GB total). Upgrade to Business (₹999/mo) for 5 GB+.",
+                status.HTTP_403_FORBIDDEN,
+            )
 def _is_dodo_configured() -> bool:
     key = (settings.DODO_PAYMENTS_API_KEY or "").strip()
     return bool(key and "placeholder" not in key.lower())
@@ -149,6 +171,8 @@ async def create_checkout_session(
         raise AuraException("Invalid plan selected.", status.HTTP_400_BAD_REQUEST)
     if cycle not in ("monthly", "yearly"):
         raise AuraException("Invalid billing cycle. Choose monthly or yearly.", status.HTTP_400_BAD_REQUEST)
+
+    _validate_addon_eligibility(current_user, plan)
 
     if not _is_dodo_configured():
         raise AuraException(
@@ -257,6 +281,7 @@ def create_upgrade_request(
     currency = payload.currency.strip().upper()
     if plan not in ("PRO", "BUSINESS", "ADDON_1GB", "ADDON_5GB"):
         raise AuraException("Invalid plan or storage add-on selected.", status.HTTP_400_BAD_REQUEST)
+    _validate_addon_eligibility(current_user, plan)
     if cycle not in ("monthly", "yearly"):
         cycle = "monthly"
     if currency not in ("INR", "USD"):

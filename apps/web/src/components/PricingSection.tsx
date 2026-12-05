@@ -21,19 +21,20 @@ type SelectableOption = {
   features: string[];
 };
 
-const STORAGE_ADDONS: (SelectableOption & { tagline: string; badge: string })[] = [
+const STORAGE_ADDONS: (SelectableOption & { tagline: string; badge: string; requiredTier: "PRO" | "BUSINESS" })[] = [
   {
     id: "ADDON_1GB",
     name: "+1 GB Extra Storage",
-    tagline: "Stacks directly onto your Free, Pro, or Business quota (~2,500+ extra product photos).",
-    badge: "Flexible Top-Up",
+    tagline: "Exclusive to Pro & Business subscribers — stack up to +2 GB on Pro (~2,500+ extra photos per GB).",
+    badge: "Pro & Business Only",
+    requiredTier: "PRO",
     inrMonthly: 149,
     inrYearly: 149,
     usdMonthly: 2,
     usdYearly: 2,
     features: [
       "+1 GB Permanent Cloudflare R2 Storage",
-      "Stacks on top of your existing subscription",
+      "Stacks directly on top of your active Pro or Business plan",
       "Existing links stay live forever — zero downtime",
       "Cancel add-on anytime",
     ],
@@ -41,15 +42,16 @@ const STORAGE_ADDONS: (SelectableOption & { tagline: string; badge: string })[] 
   {
     id: "ADDON_5GB",
     name: "+5 GB Extra Storage",
-    tagline: "Built for growing catalogs and agencies that need massive high-speed CDN capacity.",
-    badge: "Best Add-On Value",
+    tagline: "Exclusive to Business subscribers — scale to 10 GB, 15 GB, or 25 GB+ for large catalogs & agencies.",
+    badge: "Business Only",
+    requiredTier: "BUSINESS",
     inrMonthly: 499,
     inrYearly: 499,
     usdMonthly: 7,
     usdYearly: 7,
     features: [
       "+5 GB Permanent Cloudflare R2 Storage",
-      "Stacks cleanly on Pro or Business plans",
+      "Stacks unlimited times on top of your Business plan",
       "Ideal for 10,000+ SKU e-commerce catalogs",
       "Zero bandwidth or egress charges",
     ],
@@ -97,6 +99,7 @@ const PLANS = [
       "Up to 5 Folders / Collections (Per-Folder CSV)",
       "Replace Image (Keep Same Live URL)",
       "Dashboard Marketplace Resize & WebP Compress",
+      "Optional +1 GB Storage Add-Ons (₹149/mo)",
       "Zero Watermarks & Priority Email Support",
     ],
   },
@@ -119,6 +122,7 @@ const PLANS = [
       "Custom Brand Logo / Text Watermark Protection",
       "Developer Upload API & Personal API Keys",
       "Password-Protected / Expiring Share Links",
+      "Stackable +1 GB / +5 GB Storage Add-Ons",
       "Dedicated Priority Support",
     ],
   },
@@ -189,6 +193,21 @@ export default function PricingSection({
     }
 
     const isAddon = plan.id === "ADDON_1GB" || plan.id === "ADDON_5GB";
+    if (isAddon) {
+      if (normalizedTier !== "PRO" && normalizedTier !== "BUSINESS") {
+        setCheckoutError(
+          "Extra Storage Add-Ons are exclusive to Pro & Business subscribers. Please upgrade to Pro (₹499/mo) or Business (₹999/mo) first."
+        );
+        return;
+      }
+      if (plan.id === "ADDON_5GB" && normalizedTier !== "BUSINESS") {
+        setCheckoutError(
+          "+5 GB Add-On is exclusive to Business subscribers. Upgrade to Business (₹999/mo) to get 5 GB + Business tools!"
+        );
+        return;
+      }
+    }
+
     const canCheckoutOnline = paymentsEnabled && (!isAddon || Boolean(plansAvailable[plan.id]));
 
     // If Dodo Payments is active on the backend for this product, redirect directly to checkout
@@ -466,14 +485,14 @@ export default function PricingSection({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
-                EXTRA STORAGE ADD-ONS
+                SUBSCRIBER STORAGE ADD-ONS
               </span>
               <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-                Need extra storage without changing your plan?
+                Need extra storage on your Pro or Business plan?
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Stack extra Cloudflare R2 cloud storage directly onto your existing Free, Pro, or
-                Business quota anytime.
+                Available exclusively for active Pro &amp; Business subscribers — stack extra
+                Cloudflare R2 storage cleanly without changing your workflow.
               </p>
             </div>
           </div>
@@ -482,6 +501,11 @@ export default function PricingSection({
             {STORAGE_ADDONS.map((addon) => {
               const price = currency === "INR" ? addon.inrMonthly : addon.usdMonthly;
               const isBusy = loadingPlanId === addon.id;
+              const isUnlocked =
+                isLoggedIn &&
+                (addon.requiredTier === "PRO"
+                  ? normalizedTier === "PRO" || normalizedTier === "BUSINESS"
+                  : normalizedTier === "BUSINESS");
               return (
                 <div
                   key={addon.id}
@@ -490,7 +514,7 @@ export default function PricingSection({
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-base sm:text-lg font-bold text-slate-900">{addon.name}</h4>
-                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700">
                         {addon.badge}
                       </span>
                     </div>
@@ -508,13 +532,17 @@ export default function PricingSection({
                     type="button"
                     disabled={isBusy}
                     onClick={() => handlePlanAction(addon)}
-                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    className={`w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                      isUnlocked
+                        ? "bg-slate-900 hover:bg-slate-800 text-white"
+                        : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-300"
+                    }`}
                   >
                     {isBusy
                       ? "Opening Secure Checkout..."
-                      : isLoggedIn
+                      : isUnlocked
                       ? `Add ${addon.name.replace(" Extra Storage", "")}`
-                      : `Get ${addon.name}`}
+                      : `Requires ${addon.requiredTier === "PRO" ? "Pro or Business" : "Business"} Plan`}
                   </button>
                 </div>
               );

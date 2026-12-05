@@ -53,7 +53,7 @@ def _quota_exceeded_message(user: User, storage_limit: int) -> str:
     limit_label = f"{limit_mb / 1024:.1f} GB".replace(".0 ", " ") if limit_mb >= 1024 else f"{limit_mb} MB"
     tier = (user.tier or "FREE").upper()
     if tier == "FREE":
-        return f"Storage quota reached ({limit_label} limit). Delete unused images, add +1 GB extra storage, or upgrade to Pro."
+        return f"Storage quota reached ({limit_label} limit). Delete unused images or upgrade to Pro (1 GB, ₹499/mo)."
     if tier == "PRO":
         return f"Storage quota reached ({limit_label} limit). Delete unused images, add +1 GB / +5 GB extra storage, or upgrade to Business (5 GB)."
     return f"Storage quota reached ({limit_label} limit). Delete unused images or add a +5 GB extra storage pack."

@@ -986,24 +986,35 @@ export default function DashboardPage() {
                           </p>
                           <p className="text-xs text-rose-700 mt-0.5">
                             You&apos;ve used {formatBytes(storageUsed) || "0 B"} of{" "}
-                            {formatBytes(safeLimit)}. Add +1 GB / +5 GB extra storage or upgrade
-                            your plan so new uploads never pause.
+                            {formatBytes(safeLimit)}.{" "}
+                            {isPaidTier
+                              ? "Add +1 GB / +5 GB extra storage or upgrade your plan so new uploads never pause."
+                              : "Upgrade to Pro (1 GB, ₹499/mo) or Business (5 GB) so new uploads never pause."}
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <Link
-                          href="/pricing#storage-addons"
-                          className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
-                        >
-                          + Add Storage
-                        </Link>
-                        {userTier !== "BUSINESS" && (
+                        {isPaidTier ? (
+                          <Link
+                            href="/pricing#storage-addons"
+                            className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
+                          >
+                            + Add Storage
+                          </Link>
+                        ) : (
+                          <Link
+                            href="/pricing"
+                            className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
+                          >
+                            Upgrade to Pro
+                          </Link>
+                        )}
+                        {isPaidTier && userTier !== "BUSINESS" && (
                           <Link
                             href="/pricing"
                             className="px-3.5 py-2 rounded-lg bg-white border border-rose-200 hover:bg-rose-100/60 text-rose-800 text-xs font-semibold transition-colors"
                           >
-                            Upgrade Plan
+                            Upgrade to Business
                           </Link>
                         )}
                       </div>
@@ -1042,10 +1053,10 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <Link
-                      href="/pricing#storage-addons"
+                      href={isPaidTier ? "/pricing#storage-addons" : "/pricing"}
                       className="px-3.5 py-2 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-slate-700 hover:text-blue-700 text-xs font-semibold transition-colors text-center shrink-0"
                     >
-                      + Add Extra Storage
+                      {isPaidTier ? "+ Add Extra Storage" : "Upgrade Plan"}
                     </Link>
                   </div>
                 </div>
