@@ -33,7 +33,7 @@ def get_my_analytics(
         ai_quota_total = 1000
     else:
         storage_limit = settings.FREE_STORAGE_LIMIT_BYTES
-        ai_quota_total = 50
+        ai_quota_total = 3
 
     # Build real 7-day upload history
     today = datetime.now(timezone.utc).date()

@@ -1,4 +1,5 @@
 import importlib.util
+from sqlalchemy import text
 from sqlmodel import create_engine, Session, SQLModel
 from app.core.config import settings
 
@@ -41,12 +42,25 @@ engine = create_engine(
 )
 
 
+def _run_safe_migrations():
+    """Idempotent additive column migrations so live Supabase Postgres never crashes on new fields."""
+    with engine.begin() as conn:
+        if database_url.startswith("sqlite"):
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(image)")).fetchall()}
+            if "folder_id" not in cols:
+                conn.execute(text("ALTER TABLE image ADD COLUMN folder_id VARCHAR"))
+        else:
+            conn.execute(text("ALTER TABLE image ADD COLUMN IF NOT EXISTS folder_id VARCHAR"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_image_folder_id ON image (folder_id)"))
+
+
 def init_db():
     # Ensure all models are imported before creating tables
     from app.models.user import User  # noqa: F401
-    from app.models.image import Image  # noqa: F401
+    from app.models.image import Image, Folder  # noqa: F401
     from app.models.billing import BillingTransaction, UpgradeRequest  # noqa: F401
     SQLModel.metadata.create_all(engine)
+    _run_safe_migrations()
 
 
 def get_session():

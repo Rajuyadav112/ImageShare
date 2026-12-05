@@ -14,7 +14,33 @@ type UploadedImage = {
   size?: number;
   mimeType?: string;
   createdAt?: string;
+  folderId?: string | null;
+  version?: number;
 };
+
+type FolderRecord = {
+  id: string;
+  name: string;
+  is_public: boolean;
+  image_count: number;
+  created_at: string;
+};
+
+type AiQuotaRecord = {
+  used_today: number;
+  daily_limit: number | null;
+  remaining: number | null;
+  unlimited: boolean;
+  tier: string;
+};
+
+const DASHBOARD_RESIZE_PRESETS = [
+  { label: "Amazon (2000×2000)", w: 2000, h: 2000 },
+  { label: "Shopify (2048×2048)", w: 2048, h: 2048 },
+  { label: "Flipkart (1500×1500)", w: 1500, h: 1500 },
+  { label: "Meesho (1000×1000)", w: 1000, h: 1000 },
+  { label: "Instagram (1080×1080)", w: 1080, h: 1080 },
+];
 
 export default function DashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -23,6 +49,20 @@ export default function DashboardPage() {
   const [uploadProgressText, setUploadProgressText] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [folders, setFolders] = useState<FolderRecord[]>([]);
+  const [activeFolderId, setActiveFolderId] = useState<string>("ALL");
+  const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [aiQuota, setAiQuota] = useState<AiQuotaRecord | null>(null);
+  const [upgradePrompt, setUpgradePrompt] = useState<{
+    title: string;
+    desc: string;
+    plan: "PRO" | "BUSINESS";
+  } | null>(null);
+  const [resizeTarget, setResizeTarget] = useState<UploadedImage | null>(null);
+  const [moveTarget, setMoveTarget] = useState<UploadedImage | null>(null);
+  const [replaceTarget, setReplaceTarget] = useState<UploadedImage | null>(null);
   const [gallerySearch, setGallerySearch] = useState("");
   const [selectedImage, setSelectedImage] = useState<UploadedImage | null>(null);
   const [isSuperadmin, setIsSuperadmin] = useState(false);
@@ -36,6 +76,10 @@ export default function DashboardPage() {
   const [processingStatus, setProcessingStatus] = useState<string>("Removing BG...");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+
+  const isPaidTier =
+    isSuperadmin || userTier.toUpperCase() === "PRO" || userTier.toUpperCase() === "BUSINESS";
 
   const addToast = useCallback((type: ToastMessage["type"], text: string) => {
     setToasts((prev) => [...prev, { id: Date.now() + Math.random(), type, text }]);
@@ -85,9 +129,9 @@ export default function DashboardPage() {
       setUploadedImages(cachedImages);
     }
 
-    // Parallel fetch: profile + gallery load together (2x faster than sequential waterfall)
-    Promise.all([api.getMe(), api.getMyImages()])
-      .then(([profile, images]) => {
+    // Parallel fetch: profile + gallery + folders + AI quota load together
+    Promise.all([api.getMe(), api.getMyImages(), api.getFolders(), api.getAiQuota()])
+      .then(([profile, images, foldersData, quotaData]) => {
         setConnectionError(null);
         setAuthChecked(true);
         if (profile.is_superadmin) setIsSuperadmin(true);
@@ -103,8 +147,11 @@ export default function DashboardPage() {
           size: typeof img.size === "number" ? img.size : undefined,
           mimeType: typeof img.mime_type === "string" ? img.mime_type : undefined,
           createdAt: typeof img.created_at === "string" ? img.created_at : undefined,
+          folderId: typeof img.folder_id === "string" ? img.folder_id : null,
         }));
         setUploadedImages(mapped);
+        setFolders(foldersData || []);
+        setAiQuota(quotaData || null);
         writeCache("images", mapped);
       })
       .catch((err: Error & { status?: number }) => {
@@ -149,7 +196,9 @@ export default function DashboardPage() {
               : `Uploading ${file.name}...`
           );
           try {
-            const data = await api.uploadImage(file);
+            const targetFolderId =
+              activeFolderId !== "ALL" && activeFolderId !== "UNFILED" ? activeFolderId : null;
+            const data = await api.uploadImage(file, { folderId: targetFolderId });
             setUploadedImages((prev) => [
               {
                 id: data.id,
@@ -158,6 +207,7 @@ export default function DashboardPage() {
                 size: data.size,
                 mimeType: data.mime_type,
                 createdAt: data.created_at,
+                folderId: data.folder_id || null,
               },
               ...prev,
             ]);
@@ -182,7 +232,7 @@ export default function DashboardPage() {
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [addToast]
+    [addToast, activeFolderId]
   );
 
   // Support Ctrl+V clipboard image paste anywhere on dashboard
@@ -287,6 +337,15 @@ export default function DashboardPage() {
     imageUrl: string,
     mode: "transparent" | "white" = "transparent"
   ) => {
+    if (!isPaidTier && aiQuota && !aiQuota.unlimited && (aiQuota.remaining ?? 0) <= 0) {
+      setUpgradePrompt({
+        title: "Daily Free AI Limit Reached (3/3)",
+        desc: "Free accounts include 3 HD AI background removals per day. Upgrade to Pro (₹499/mo or $9/mo) for unlimited HD removals, folders, and 1-click CSV export.",
+        plan: "PRO",
+      });
+      return;
+    }
+
     setProcessingImageId(imageId);
     setProcessingStatus("Preparing image...");
     try {
@@ -342,8 +401,13 @@ export default function DashboardPage() {
       // 3. Upload directly to Cloudflare R2 & save in Supabase
       setProcessingStatus("Saving to Cloud...");
       const finalFile = new File([finalBlob], finalFilename, { type: finalMime });
+      const targetFolderId =
+        activeFolderId !== "ALL" && activeFolderId !== "UNFILED" ? activeFolderId : null;
 
-      const data = await api.uploadImage(finalFile, { isBgRemoved: true });
+      const data = await api.uploadImage(finalFile, {
+        isBgRemoved: true,
+        folderId: targetFolderId,
+      });
       const newImg: UploadedImage = {
         id: data.id,
         url: data.url,
@@ -351,8 +415,18 @@ export default function DashboardPage() {
         size: data.size,
         mimeType: data.mime_type,
         createdAt: data.created_at,
+        folderId: data.folder_id || null,
       };
       setUploadedImages((prev) => [newImg, ...prev]);
+      setAiQuota((prev) =>
+        prev && !prev.unlimited
+          ? {
+              ...prev,
+              used_today: prev.used_today + 1,
+              remaining: Math.max(0, (prev.remaining ?? 1) - 1),
+            }
+          : prev
+      );
       addToast(
         "success",
         mode === "white"
@@ -369,7 +443,225 @@ export default function DashboardPage() {
     }
   };
 
+  const fetchSourceBlob = async (imageId: string, imageUrl: string): Promise<Blob> => {
+    try {
+      const directRes = await fetch(imageUrl, { mode: "cors" });
+      if (!directRes.ok) throw new Error("Direct fetch failed");
+      return await directRes.blob();
+    } catch {
+      return await api.fetchImageBlob(imageId);
+    }
+  };
+
+  const handleCompressWebP = async (img: UploadedImage) => {
+    setProcessingImageId(img.id);
+    setProcessingStatus("Compressing to WebP...");
+    try {
+      const rawBlob = await fetchSourceBlob(img.id, img.url);
+      const bitmap = await createImageBitmap(rawBlob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+
+      const webpBlob: Blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("WebP compression failed"))),
+          "image/webp",
+          0.8
+        );
+      });
+
+      const baseName = img.name.replace(/\.[^.]+$/, "") || img.id;
+      const outName = `${baseName}_compressed.webp`;
+      const outFile = new File([webpBlob], outName, { type: "image/webp" });
+
+      setProcessingStatus("Saving compressed WebP...");
+      const data = await api.uploadImage(outFile, { folderId: img.folderId || null });
+      setUploadedImages((prev) => [
+        {
+          id: data.id,
+          url: data.url,
+          name: outName,
+          size: data.size,
+          mimeType: data.mime_type,
+          createdAt: data.created_at,
+          folderId: data.folder_id || null,
+        },
+        ...prev,
+      ]);
+      const savedPct =
+        img.size && data.size < img.size
+          ? ` (-${Math.round(((img.size - data.size) / img.size) * 100)}%)`
+          : "";
+      addToast("success", `Compressed WebP saved${savedPct}!`);
+    } catch (err: unknown) {
+      addToast("error", err instanceof Error ? err.message : "Compression failed.");
+    } finally {
+      setProcessingImageId(null);
+      setProcessingStatus("Removing BG...");
+    }
+  };
+
+  const handleMarketplaceResize = async (img: UploadedImage, targetW: number, targetH: number) => {
+    setResizeTarget(null);
+    setProcessingImageId(img.id);
+    setProcessingStatus(`Resizing ${targetW}×${targetH}...`);
+    try {
+      const rawBlob = await fetchSourceBlob(img.id, img.url);
+      const bitmap = await createImageBitmap(rawBlob);
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, targetW, targetH);
+      const scale = Math.min(targetW / bitmap.width, targetH / bitmap.height);
+      const drawW = bitmap.width * scale;
+      const drawH = bitmap.height * scale;
+      ctx.drawImage(bitmap, (targetW - drawW) / 2, (targetH - drawH) / 2, drawW, drawH);
+      bitmap.close();
+
+      const resizedBlob: Blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("Resize failed"))),
+          "image/jpeg",
+          0.94
+        );
+      });
+
+      const baseName = img.name.replace(/\.[^.]+$/, "") || img.id;
+      const outName = `${baseName}_${targetW}x${targetH}.jpg`;
+      const outFile = new File([resizedBlob], outName, { type: "image/jpeg" });
+
+      setProcessingStatus("Saving resized photo...");
+      const data = await api.uploadImage(outFile, { folderId: img.folderId || null });
+      setUploadedImages((prev) => [
+        {
+          id: data.id,
+          url: data.url,
+          name: outName,
+          size: data.size,
+          mimeType: data.mime_type,
+          createdAt: data.created_at,
+          folderId: data.folder_id || null,
+        },
+        ...prev,
+      ]);
+      addToast("success", `Resized ${targetW}×${targetH} photo saved to cloud!`);
+    } catch (err: unknown) {
+      addToast("error", err instanceof Error ? err.message : "Resize failed.");
+    } finally {
+      setProcessingImageId(null);
+      setProcessingStatus("Removing BG...");
+    }
+  };
+
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    setCreatingFolder(true);
+    try {
+      const created = await api.createFolder(newFolderName.trim());
+      setFolders((prev) => [created, ...prev]);
+      setActiveFolderId(created.id);
+      setNewFolderName("");
+      setShowNewFolderInput(false);
+      addToast("success", `Folder "${created.name}" created.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not create folder.";
+      if (msg.toLowerCase().includes("upgrade") || msg.toLowerCase().includes("business")) {
+        setUpgradePrompt({
+          title: "Folder Limit Reached",
+          desc: msg,
+          plan: msg.toLowerCase().includes("business") ? "BUSINESS" : "PRO",
+        });
+      } else {
+        addToast("error", msg);
+      }
+    } finally {
+      setCreatingFolder(false);
+    }
+  };
+
+  const handleDeleteFolder = async (folder: FolderRecord) => {
+    if (!confirm(`Delete folder "${folder.name}"? Your images inside will stay safe in All Images.`)) {
+      return;
+    }
+    try {
+      await api.deleteFolder(folder.id);
+      setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+      setUploadedImages((prev) =>
+        prev.map((img) => (img.folderId === folder.id ? { ...img, folderId: null } : img))
+      );
+      if (activeFolderId === folder.id) setActiveFolderId("ALL");
+      addToast("info", `Folder "${folder.name}" removed.`);
+    } catch (err: unknown) {
+      addToast("error", err instanceof Error ? err.message : "Failed to delete folder.");
+    }
+  };
+
+  const handleMoveToFolder = async (img: UploadedImage, folderId: string | null) => {
+    setMoveTarget(null);
+    try {
+      await api.moveImageToFolder(img.id, folderId);
+      setUploadedImages((prev) =>
+        prev.map((item) => (item.id === img.id ? { ...item, folderId } : item))
+      );
+      const targetName = folderId
+        ? folders.find((f) => f.id === folderId)?.name || "folder"
+        : "Unfiled";
+      addToast("success", `Moved image to ${targetName}.`);
+    } catch (err: unknown) {
+      addToast("error", err instanceof Error ? err.message : "Could not move image.");
+    }
+  };
+
+  const handleReplaceFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const target = replaceTarget;
+    if (replaceInputRef.current) replaceInputRef.current.value = "";
+    setReplaceTarget(null);
+    if (!file || !target) return;
+
+    setProcessingImageId(target.id);
+    setProcessingStatus("Replacing image (keeping same URL)...");
+    try {
+      const updated = await api.replaceImage(target.id, file);
+      setUploadedImages((prev) =>
+        prev.map((item) =>
+          item.id === target.id
+            ? {
+                ...item,
+                size: updated.size,
+                mimeType: updated.mime_type,
+                version: Date.now(),
+              }
+            : item
+        )
+      );
+      addToast("success", "Image replaced! Your existing live URL stayed identical.");
+    } catch (err: unknown) {
+      addToast("error", err instanceof Error ? err.message : "Failed to replace image.");
+    } finally {
+      setProcessingImageId(null);
+      setProcessingStatus("Removing BG...");
+    }
+  };
+
   const handleExportCsv = () => {
+    if (!isPaidTier) {
+      setUpgradePrompt({
+        title: "Unlock 1-Click Excel / CSV URL Export",
+        desc: "Export all live direct image URLs (or any single folder) into an Amazon, Flipkart, Meesho & Shopify ready Excel CSV on Pro (₹499/mo or $9/mo).",
+        plan: "PRO",
+      });
+      return;
+    }
     if (filteredImages.length === 0) {
       addToast("info", "No images available to export.");
       return;
@@ -432,6 +724,10 @@ export default function DashboardPage() {
   };
 
   const filteredImages = uploadedImages.filter((img) => {
+    if (activeFolderId === "UNFILED" && img.folderId) return false;
+    if (activeFolderId !== "ALL" && activeFolderId !== "UNFILED" && img.folderId !== activeFolderId) {
+      return false;
+    }
     if (!gallerySearch.trim()) return true;
     const q = gallerySearch.toLowerCase();
     return img.name.toLowerCase().includes(q) || img.id.toLowerCase().includes(q);
@@ -702,15 +998,31 @@ export default function DashboardPage() {
               </label>
             </div>
 
+            {/* Hidden input for Pro Replace Image (Keep Same URL) */}
+            <input
+              type="file"
+              ref={replaceInputRef}
+              onChange={handleReplaceFileSelected}
+              className="hidden"
+              accept="image/jpeg, image/png, image/webp, image/gif"
+            />
+
             {/* Gallery Area */}
             <div className="saas-panel p-5 sm:p-6 bg-white border border-slate-200 shadow-sm rounded-xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <h2 className="text-base sm:text-lg font-semibold text-slate-800">
-                  Media Collections{" "}
-                  <span className="text-xs font-medium text-slate-400 ml-1">
-                    ({uploadedImages.length})
-                  </span>
-                </h2>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-semibold text-slate-800">
+                    Media Collections{" "}
+                    <span className="text-xs font-medium text-slate-400 ml-1">
+                      ({filteredImages.length})
+                    </span>
+                  </h2>
+                  {!isPaidTier && aiQuota && !aiQuota.unlimited && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                      AI BG Today: {aiQuota.remaining ?? 0}/{aiQuota.daily_limit ?? 3} left
+                    </span>
+                  )}
+                </div>
                 {uploadedImages.length > 0 && (
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                     <input
@@ -724,16 +1036,137 @@ export default function DashboardPage() {
                       type="button"
                       onClick={handleExportCsv}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                      title="Export all live image URLs for Excel, Amazon, Flipkart & Meesho"
+                      title="Export live image URLs for Excel, Amazon, Flipkart & Meesho"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                         <polyline points="7 10 12 15 17 10" />
                         <line x1="12" y1="15" x2="12" y2="3" />
                       </svg>
-                      Export CSV
+                      <span>Export CSV</span>
+                      {!isPaidTier && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/30 text-blue-200 uppercase">
+                          PRO
+                        </span>
+                      )}
                     </button>
                   </div>
+                )}
+              </div>
+
+              {/* Folders / Collections Bar */}
+              <div className="flex flex-wrap items-center gap-2 mb-5 pb-4 border-b border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setActiveFolderId("ALL")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    activeFolderId === "ALL"
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                  }`}
+                >
+                  All Images ({uploadedImages.length})
+                </button>
+                {folders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveFolderId("UNFILED")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      activeFolderId === "UNFILED"
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                    }`}
+                  >
+                    Unfiled ({uploadedImages.filter((i) => !i.folderId).length})
+                  </button>
+                )}
+                {folders.map((folder) => {
+                  const count = uploadedImages.filter((i) => i.folderId === folder.id).length;
+                  return (
+                    <div
+                      key={folder.id}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        activeFolderId === folder.id
+                          ? "bg-blue-600 text-white"
+                          : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveFolderId(folder.id)}
+                        className="cursor-pointer flex items-center gap-1.5"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                        </svg>
+                        <span>
+                          {folder.name} ({count})
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFolder(folder)}
+                        title="Delete folder"
+                        className="opacity-70 hover:opacity-100 cursor-pointer ml-0.5"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {showNewFolderInput ? (
+                  <form onSubmit={handleCreateFolder} className="inline-flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newFolderName}
+                      onChange={(e) => setNewFolderName(e.target.value)}
+                      placeholder="Folder name (e.g. Shoes)"
+                      maxLength={50}
+                      autoFocus
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-blue-500 w-44"
+                    />
+                    <button
+                      type="submit"
+                      disabled={creatingFolder}
+                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      {creatingFolder ? "..." : "Create"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewFolderInput(false);
+                        setNewFolderName("");
+                      }}
+                      className="px-2 py-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isPaidTier) {
+                        setUpgradePrompt({
+                          title: "Organize Catalogs With Folders",
+                          desc: "Group product images into collections (e.g. Shoes, Kurtis, Shopify-New) and export CSV per folder. Up to 5 folders on Pro (₹499/mo) and unlimited on Business.",
+                          plan: "PRO",
+                        });
+                        return;
+                      }
+                      setShowNewFolderInput(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 hover:border-blue-400 text-slate-600 hover:text-blue-600 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>+ New Folder</span>
+                    {!isPaidTier && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 uppercase">
+                        PRO
+                      </span>
+                    )}
+                  </button>
                 )}
               </div>
 
@@ -763,7 +1196,7 @@ export default function DashboardPage() {
                           }}
                         >
                           <img
-                            src={img.url}
+                            src={img.version ? `${img.url}?v=${img.version}` : img.url}
                             loading="lazy"
                             decoding="async"
                             className="absolute inset-0 w-full h-full object-contain cursor-zoom-in group-hover:scale-[1.02] transition-transform duration-200"
@@ -858,6 +1291,88 @@ export default function DashboardPage() {
                               </button>
                               <button
                                 onClick={() => {
+                                  setResizeTarget(img);
+                                  setActiveMenuId(null);
+                                }}
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                              >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-slate-600 shrink-0">
+                                  <polyline points="15 3 21 3 21 9" />
+                                  <polyline points="9 21 3 21 3 15" />
+                                  <line x1="21" y1="3" x2="14" y2="10" />
+                                  <line x1="3" y1="21" x2="10" y2="14" />
+                                </svg>
+                                Resize (Marketplace)
+                              </button>
+                              <button
+                                onClick={() => {
+                                  handleCompressWebP(img);
+                                  setActiveMenuId(null);
+                                }}
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100"
+                              >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-slate-600 shrink-0">
+                                  <polyline points="4 14 10 14 10 20" />
+                                  <polyline points="20 10 14 10 14 4" />
+                                  <line x1="14" y1="10" x2="21" y2="3" />
+                                  <line x1="3" y1="21" x2="10" y2="14" />
+                                </svg>
+                                Compress (WebP)
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  if (!isPaidTier) {
+                                    setUpgradePrompt({
+                                      title: "Organize Into Folders (Pro)",
+                                      desc: "Move images into collections and export clean per-folder CSV sheets on Pro (₹499/mo).",
+                                      plan: "PRO",
+                                    });
+                                    return;
+                                  }
+                                  setMoveTarget(img);
+                                }}
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2 cursor-pointer font-medium border-t border-slate-100"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-slate-600 shrink-0">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                                  </svg>
+                                  Move to Folder
+                                </span>
+                                {!isPaidTier && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">PRO</span>
+                                )}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  if (!isPaidTier) {
+                                    setUpgradePrompt({
+                                      title: "Replace Image Without Changing URL (Pro)",
+                                      desc: "Update any product photo while keeping your exact live Amazon, Shopify, or website URL unchanged — available on Pro (₹499/mo).",
+                                      plan: "PRO",
+                                    });
+                                    return;
+                                  }
+                                  setReplaceTarget(img);
+                                  setTimeout(() => replaceInputRef.current?.click(), 10);
+                                }}
+                                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2 cursor-pointer font-medium border-t border-slate-100"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-slate-600 shrink-0">
+                                    <polyline points="23 4 23 10 17 10" />
+                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                                  </svg>
+                                  Replace (Same URL)
+                                </span>
+                                {!isPaidTier && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">PRO</span>
+                                )}
+                              </button>
+                              <button
+                                onClick={() => {
                                   handleDelete(img.id);
                                   setActiveMenuId(null);
                                 }}
@@ -925,6 +1440,138 @@ export default function DashboardPage() {
           onClose={() => setSelectedImage(null)}
           onCopied={(label) => addToast("info", `${label} copied to clipboard!`)}
         />
+      )}
+
+      {/* Marketplace Resize Modal */}
+      {resizeTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setResizeTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Marketplace Resize</h3>
+              <button
+                type="button"
+                onClick={() => setResizeTarget(null)}
+                className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Fits <strong className="text-slate-700">{resizeTarget.name}</strong> into exact
+              square marketplace dimensions with pure white padding (zero cropping).
+            </p>
+            <div className="flex flex-col gap-2">
+              {DASHBOARD_RESIZE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handleMarketplaceResize(resizeTarget, p.w, p.h)}
+                  className="w-full text-left px-4 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <span>{p.label}</span>
+                  <span className="text-blue-600">Apply →</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Move to Folder Modal */}
+      {moveTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setMoveTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Move to Folder</h3>
+              <button
+                type="button"
+                onClick={() => setMoveTarget(null)}
+                className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            {folders.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                Create a folder first using the <strong>+ New Folder</strong> button above your gallery.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleMoveToFolder(moveTarget, null)}
+                  className="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Unfiled (No Folder)
+                </button>
+                {folders.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => handleMoveToFolder(moveTarget, f.id)}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                      moveTarget.folderId === f.id
+                        ? "border-blue-500 bg-blue-50 text-blue-700"
+                        : "border-slate-200 hover:bg-slate-50 text-slate-800"
+                    }`}
+                  >
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Pro / Business Upgrade Prompt Modal */}
+      {upgradePrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setUpgradePrompt(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
+                {upgradePrompt.plan} Feature
+              </span>
+              <h3 className="text-lg font-bold text-slate-900 mt-2.5">{upgradePrompt.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                {upgradePrompt.desc}
+              </p>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setUpgradePrompt(null)}
+                className="flex-1 btn-secondary py-2.5 text-xs sm:text-sm cursor-pointer"
+              >
+                Maybe Later
+              </button>
+              <Link
+                href="/pricing"
+                className="flex-1 btn-primary py-2.5 text-xs sm:text-sm text-center"
+              >
+                View {upgradePrompt.plan} Plan →
+              </Link>
+            </div>
+          </div>
+        </div>
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

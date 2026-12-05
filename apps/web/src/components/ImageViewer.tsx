@@ -16,7 +16,7 @@ export default function ImageViewer({
   onClose,
   onCopied,
 }: ImageViewerProps) {
-  const [activeTab, setActiveTab] = useState<"direct" | "viewer" | "markdown" | "html">("direct");
+  const [activeTab, setActiveTab] = useState<"direct" | "viewer" | "markdown" | "html" | "bbcode">("direct");
 
   const viewerUrl =
     typeof window !== "undefined" && imageId
@@ -28,6 +28,7 @@ export default function ImageViewer({
     viewer: viewerUrl,
     markdown: `![${imageName}](${imageUrl})`,
     html: `<img src="${imageUrl}" alt="${imageName}" />`,
+    bbcode: `[img]${imageUrl}[/img]`,
   };
 
   const handleCopy = () => {
@@ -99,6 +100,7 @@ export default function ImageViewer({
                 ...(imageId ? [{ key: "viewer" as const, label: "Share Page" }] : []),
                 { key: "markdown" as const, label: "Markdown" },
                 { key: "html" as const, label: "HTML Embed" },
+                { key: "bbcode" as const, label: "BBCode" },
               ]
             ).map((tab) => (
               <button

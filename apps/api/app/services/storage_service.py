@@ -165,6 +165,78 @@ class StorageService:
             "delete_token": delete_token,
         }
 
+    def generate_presigned_replace(
+        self,
+        object_name: str,
+        mime_type: str,
+        size: int,
+        user_tier: str = "PRO",
+        base_url: str = "http://localhost:8000",
+    ) -> dict:
+        """Issue a direct presigned PUT URL overwriting the exact existing R2 object (keeps live URL unchanged)."""
+        if mime_type not in self.allowed_mime_types:
+            raise AuraException(
+                f"Unsupported file type: {mime_type}. Allowed: JPEG, PNG, WEBP, GIF.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        if size <= 0:
+            raise AuraException("Invalid file size.", status.HTTP_400_BAD_REQUEST)
+
+        tier_u = (user_tier or "FREE").upper()
+        max_size = (
+            settings.MAX_UPLOAD_SIZE_BUSINESS
+            if tier_u == "BUSINESS"
+            else (settings.MAX_UPLOAD_SIZE_PRO if tier_u == "PRO" else settings.MAX_UPLOAD_SIZE_FREE)
+        )
+        if size > max_size:
+            max_mb = int(max_size / (1024 * 1024))
+            raise AuraException(
+                f"File size exceeds limit of {max_mb}MB for your plan.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+        safe_name = self.sanitize_object_name(object_name)
+
+        if self.r2_configured:
+            try:
+                presigned_url = self.s3_client.generate_presigned_url(
+                    "put_object",
+                    Params={
+                        "Bucket": self.bucket,
+                        "Key": safe_name,
+                        "ContentType": mime_type,
+                    },
+                    ExpiresIn=600,
+                )
+            except ClientError as e:
+                logger.error("r2_replace_presign_failed", error=str(e))
+                raise AuraException(
+                    "Failed to generate replacement upload URL",
+                    status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+            return {
+                "object_name": safe_name,
+                "upload_url": presigned_url,
+                "public_url": f"{settings.R2_PUBLIC_URL_PREFIX.rstrip('/')}/{safe_name}",
+            }
+
+        if self.supabase_configured:
+            public_url = (
+                f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/public/"
+                f"{settings.SUPABASE_STORAGE_BUCKET}/{safe_name}"
+            )
+            return {
+                "object_name": safe_name,
+                "upload_url": f"{base_url.rstrip('/')}/api/v1/images/direct-upload/{safe_name}",
+                "public_url": public_url,
+            }
+
+        return {
+            "object_name": safe_name,
+            "upload_url": f"{base_url.rstrip('/')}/api/v1/images/mock-upload/{safe_name}",
+            "public_url": f"{base_url.rstrip('/')}/static/uploads/{safe_name}",
+        }
+
     def upload_bytes(
         self,
         object_name: str,

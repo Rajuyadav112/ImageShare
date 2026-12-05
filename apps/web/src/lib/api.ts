@@ -135,7 +135,7 @@ export const api = {
     return await response.json();
   },
 
-  uploadImage: async (file: File, options?: { isBgRemoved?: boolean }) => {
+  uploadImage: async (file: File, options?: { isBgRemoved?: boolean; folderId?: string | null }) => {
     // 1. Get presigned URL (authenticated + quota checked)
     const presignRes = await fetch(`${API_BASE_URL}/images/presign`, {
       method: "POST",
@@ -172,10 +172,117 @@ export const api = {
         public_url: presignData.public_url,
         size: file.size,
         mime_type: file.type,
+        folder_id: options?.folderId || null,
       }),
     });
     if (!confirmRes.ok) {
       await handleApiError(confirmRes, "Failed to save image metadata");
+    }
+    return await confirmRes.json();
+  },
+
+  getAiQuota: async (): Promise<{
+    used_today: number;
+    daily_limit: number | null;
+    remaining: number | null;
+    unlimited: boolean;
+    tier: string;
+  }> => {
+    const res = await fetch(`${API_BASE_URL}/images/ai-quota`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      return { used_today: 0, daily_limit: 3, remaining: 3, unlimited: false, tier: "FREE" };
+    }
+    return await res.json();
+  },
+
+  getFolders: async (): Promise<
+    { id: string; name: string; is_public: boolean; image_count: number; created_at: string }[]
+  > => {
+    const res = await fetch(`${API_BASE_URL}/images/folders`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      return [];
+    }
+    return await res.json();
+  },
+
+  createFolder: async (name: string) => {
+    const res = await fetch(`${API_BASE_URL}/images/folders`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to create folder");
+    }
+    return await res.json();
+  },
+
+  deleteFolder: async (folderId: string) => {
+    const res = await fetch(`${API_BASE_URL}/images/folders/${encodeURIComponent(folderId)}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to delete folder");
+    }
+    return await res.json();
+  },
+
+  moveImageToFolder: async (imageId: string, folderId: string | null) => {
+    const res = await fetch(`${API_BASE_URL}/images/${encodeURIComponent(imageId)}/folder`, {
+      method: "PATCH",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ folder_id: folderId }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, "Failed to move image");
+    }
+    return await res.json();
+  },
+
+  replaceImage: async (imageId: string, file: File) => {
+    const presignRes = await fetch(
+      `${API_BASE_URL}/images/${encodeURIComponent(imageId)}/replace-presign`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          mime_type: file.type,
+          size: file.size,
+        }),
+      }
+    );
+    if (!presignRes.ok) {
+      await handleApiError(presignRes, "Failed to prepare image replacement");
+    }
+    const presignData = await presignRes.json();
+
+    const uploadRes = await fetch(presignData.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!uploadRes.ok) {
+      throw new Error("Replacement upload to cloud storage failed.");
+    }
+
+    const confirmRes = await fetch(
+      `${API_BASE_URL}/images/${encodeURIComponent(imageId)}/replace-confirm`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          size: file.size,
+          mime_type: file.type,
+        }),
+      }
+    );
+    if (!confirmRes.ok) {
+      await handleApiError(confirmRes, "Failed to confirm replacement");
     }
     return await confirmRes.json();
   },

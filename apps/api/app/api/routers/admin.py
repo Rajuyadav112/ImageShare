@@ -3,7 +3,7 @@ from sqlmodel import Session, select, func
 from app.db.database import get_session
 from app.api.dependencies import get_current_superadmin
 from app.models.user import User
-from app.models.image import Image
+from app.models.image import Image, Folder
 from app.models.billing import BillingTransaction, UpgradeRequest
 from app.schemas.user import UserResponse
 from app.services.storage_service import StorageService
@@ -172,10 +172,16 @@ def delete_user(
     for img in user_images:
         freed_bytes += img.size or 0
         try:
-            storage_service.delete_image(img.object_name)
+            object_name = img.url.split("/")[-1]
+            storage_service.delete_image(object_name)
         except Exception:
             pass
         session.delete(img)
+
+    # 1b. Remove user folders
+    folder_rows = session.exec(select(Folder).where(Folder.user_id == user_id)).all()
+    for folder in folder_rows:
+        session.delete(folder)
 
     # 2. Remove dependent billing & upgrade request rows to satisfy FK constraints
     upgrade_rows = session.exec(select(UpgradeRequest).where(UpgradeRequest.user_id == user_id)).all()
